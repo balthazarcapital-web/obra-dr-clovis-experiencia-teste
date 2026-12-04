@@ -18,5 +18,8 @@
     "playwright-core": "^1.65.2",
     "three": "^0.160.0",
     "three-mesh-bvh": "^0.7.8"
+  },
+  "devDependencies": {
+    "@gltf-transform/functions": "^4.5.1"
   }
 }

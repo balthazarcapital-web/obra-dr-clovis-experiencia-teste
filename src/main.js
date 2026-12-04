@@ -10,13 +10,15 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import ACAB from '../dados/paredes.json';
 import INT from '../dados/interiores-layout.json';
+import INT2 from '../dados/interiores-pav2.json';
+import A4F from '../dados/a4-flutuantes.json';   // painéis da a4 que não encostam em parede real (ferramenta a4-flutuantes.mjs)
 import AMB from '../dados/ambientes-brutos.json';
 import LOCAIS from '../dados/locais.json';   // locais reais (mesmo GLB do site "Locais da obra"); y = piso do pavimento
 import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const VERSAO = 'exp-clovis-v2-m1';
+const VERSAO = 'exp-clovis-v2-m2';
 const MARCO = 3;
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
 const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
@@ -75,9 +77,9 @@ scene.add(camera);
 
 // golden hour: sol baixo a oeste (entra pela fachada de vidro da recepção), céu de crepúsculo
 const SUN_DIR = new THREE.Vector3(-0.86, 0.30, 0.20).normalize();
-const hemi = new THREE.HemisphereLight(0x9fb2d4, 0x6a4c36, 0.42);
+const hemi = new THREE.HemisphereLight(0xaebbd2, 0x6e5e50, 0.5);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffb06a, 3.3);
+const sun = new THREE.DirectionalLight(0xffcf9e, 3.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(IS_MOBILE ? 1024 : 4096, IS_MOBILE ? 1024 : 4096);
 sun.shadow.camera.near = 5; sun.shadow.camera.far = 200;
@@ -89,7 +91,7 @@ sun.position.copy(SUN_TGT).addScaledVector(SUN_DIR, 90);
 sun.target.position.copy(SUN_TGT);
 scene.add(sun, sun.target);
 // luz de preenchimento interna (como no passeio original), acompanha a câmera só do lado de dentro
-const fill = new THREE.PointLight(0xffd9ad, 0, 11, 2);
+const fill = new THREE.PointLight(0xfff0e0, 0, 11, 2);
 fill.position.set(0.15, 0.1, -0.2);
 camera.add(fill);
 
@@ -166,13 +168,14 @@ function buildAcabamentos() {
     m.receiveShadow = true;
     g.add(m);
   }
-  for (const p of ACAB.walls) {
-    if (!Y[p.floor] || A4_OCULTAR.has(p.room)) continue;
+  const flut = new Set(A4F.indices);
+  ACAB.walls.forEach((p, idx) => {
+    if (!Y[p.floor] || A4_OCULTAR.has(p.room) || flut.has(idx)) return;
     const m = new THREE.Mesh(new THREE.BoxGeometry(p.sx, p.sy, p.sz), matParede(p.color));
     m.position.set(p.x, Y[p.floor] + p.y0 + p.sy / 2, -p.z);
     m.receiveShadow = true;
     g.add(m);
-  }
+  });
   scene.add(g);
 }
 
@@ -197,7 +200,7 @@ function loadSky() {
 }
 function loadModel() {
   return new Promise((res, rej) => {
-    new GLTFLoader(manager).load('modelo/obra-dr-clovis-sem-draco.glb?v=' + VERSAO, (gltf) => {
+    new GLTFLoader(manager).load('modelo/obra-web.glb?v=' + VERSAO, (gltf) => {
       const root = gltf.scene;
       root.traverse(o => {
         const u = o.userData || {};
@@ -230,20 +233,21 @@ function loadModel() {
 // ---------- interiores (móveis, pisos, pinturas, forro e luzes quentes da proposta) ----------
 const intGrupo = new THREE.Group(); intGrupo.name = 'interiores';
 const intLuzes = new THREE.Group(); intLuzes.name = 'interiores-luzes';
-let intInfo = null;
+const intInfo = {};
 let modeloRaiz = null;
 const intRaizes = [];
-function atualizaInteriores() { /* fase b: carga sob demanda por pavimento */ }
-function loadInteriores() {
-  return new Promise((res) => {
-    new GLTFLoader().load('modelo/interiores.glb?v=' + VERSAO, (gltf) => {
-      const root = gltf.scene;
-      for (const n of [...root.children]) {
-        const u = n.userData || {};
-        if (u.room !== 'terreo' && !AMBIENTES.includes(u.room)) root.remove(n);
-      }
+function atualizaInteriores() { usarLuzes(livre.andar); }
+// um GLB de interiores por pavimento, carregado sob demanda (cópias otimizadas: dedup + quantização, sem wasm)
+const INT_ANDAR = { terreo: { url: 'modelo/int-terreo.glb', lay: INT, filtra: true }, pav2: { url: 'modelo/int-pav2.glb', lay: INT2 } };
+const intCarga = {};
+function loadInteriores(andar) {
+  const cfg = INT_ANDAR[andar]; if (!cfg) return Promise.resolve(false);
+  if (intCarga[andar]) return intCarga[andar];
+  return (intCarga[andar] = new Promise((res) => {
+    new GLTFLoader().load(cfg.url + '?v=' + VERSAO, (gltf) => {
+      const root = gltf.scene; root.userData.andar = andar;
+      if (cfg.filtra) for (const n of [...root.children]) { const u = n.userData || {}; if (u.room !== 'terreo' && !AMBIENTES.includes(u.room)) root.remove(n); }
       let pecas = 0;
-      intRaizes.push(root);
       root.traverse(o => {
         if (o.userData && o.userData.kind && o.name.startsWith('prop__')) pecas++;
         if (!o.isMesh) return;
@@ -254,30 +258,46 @@ function loadInteriores() {
         for (const m of ms) {
           if (m.map) m.map.anisotropy = ANISO;
           m.envMapIntensity = /porcelanato|quartzo|latao|aluminio|metal|tela|laca/.test(m.name || '') ? 0.9 : 0.45;
-          if (/forro/.test(m.name || '')) { m.envMapIntensity = 0.12; m.emissive = new THREE.Color(0x6a6156); }   // forro de gesso: sem reflexo azul do céu
+          if (/forro/.test(m.name || '')) { m.envMapIntensity = 0.12; m.emissive = new THREE.Color(0x5e5c58); }   // forro de gesso: sem reflexo azul do céu
         }
       });
-      intGrupo.add(root);
-      let luzes = 0;
-      for (const L of INT.lights) {
-        if (!AMBIENTES.includes(L.room)) continue;
-        if (IS_MOBILE && L.type === 'spot' && L.k !== 'destaque') continue;   // celular: só pendentes e destaques
-        const col = new THREE.Color(L.color);
-        let light;
-        if (L.type === 'spot') {
-          light = new THREE.SpotLight(col, L.intensity, L.distance, L.angle, L.penumbra, 2);
-          light.target.position.set(L.tx, L.ty, -L.tz);
-          intLuzes.add(light.target);
-        } else light = new THREE.PointLight(col, L.intensity, L.distance, 2);
-        light.position.set(L.x, L.y, -L.z);
-        light.castShadow = false;
-        intLuzes.add(light); luzes++;
-      }
-      scene.add(intGrupo, intLuzes);
+      intGrupo.add(root); intRaizes.push(root);
+      if (!intGrupo.parent) scene.add(intGrupo);
+      colPronto = false;                       // a colisão do modo livre passa a incluir os móveis deste pavimento
       renderer.shadowMap.needsUpdate = true;
-      intInfo = { ambientes: AMBIENTES, pecas, luzes };
+      intInfo[andar] = { pecas, luzes: luzesDe(andar).length };
+      if (luzAndar === andar) { luzAndar = null; usarLuzes(andar); }
       res(true);
-    }, undefined, (e) => { console.warn('Interiores não carregados', e); intInfo = { erro: String(e && e.message || e) }; res(false); });
+    }, undefined, (e) => { console.warn('Interiores não carregados', andar, e); intInfo[andar] = { erro: String(e && e.message || e) }; res(false); });
+  }));
+}
+// conjunto fixo de luzes (não recompila shaders ao trocar de pavimento): reaproveitado pelo pavimento atual
+const POOL = { spot: [], point: [] };
+(function criaPool() {
+  const ns = IS_MOBILE ? 2 : 6, np = IS_MOBILE ? 4 : 6;
+  for (let i = 0; i < ns; i++) { const l = new THREE.SpotLight(0xffffff, 0, 5, 0.6, 0.85, 2); intLuzes.add(l, l.target); POOL.spot.push(l); }
+  for (let i = 0; i < np; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); intLuzes.add(l); POOL.point.push(l); }
+  scene.add(intLuzes);
+})();
+const BRANCO = new THREE.Color(0xffffff);
+function luzesDe(andar) {
+  const cfg = INT_ANDAR[andar]; if (!cfg || !intCarga[andar]) return [];
+  return cfg.lay.lights.filter(L => !cfg.filtra || AMBIENTES.includes(L.room));
+}
+let luzAndar = null;
+function usarLuzes(andar) {
+  if (andar === luzAndar) return; luzAndar = andar;
+  const Ls = INT_ANDAR[andar] && intInfo[andar] && !intInfo[andar].erro ? luzesDe(andar) : [];
+  const ord = (L) => (L.k === 'destaque' ? 0 : 1);
+  const spots = Ls.filter(L => L.type === 'spot').sort((a, b) => ord(a) - ord(b)), pts = Ls.filter(L => L.type !== 'spot');
+  POOL.spot.forEach((l, i) => {
+    const L = spots[i]; if (!L) { l.intensity = 0; return; }
+    l.color.set(L.color).lerp(BRANCO, 0.3); l.intensity = L.intensity; l.distance = L.distance; l.angle = L.angle; l.penumbra = L.penumbra;
+    l.position.set(L.x, L.y, -L.z); l.target.position.set(L.tx, L.ty, -L.tz); l.target.updateMatrixWorld();
+  });
+  POOL.point.forEach((l, i) => {
+    const L = pts[i]; if (!L) { l.intensity = 0; return; }
+    l.color.set(L.color).lerp(BRANCO, 0.3); l.intensity = L.intensity; l.distance = L.distance; l.position.set(L.x, L.y, -L.z);
   });
 }
 
@@ -306,8 +326,8 @@ function setLuz(tipo) {
     hemi.color.set(0xffffff); hemi.groundColor.set(0xcfc4b4); hemi.intensity = 1.15;
     scene.background = new THREE.Color(0xe9e5de);
   } else {
-    sun.position.copy(SUN_TGT).addScaledVector(SUN_DIR, 90); sun.color.set(0xffb06a); sun.intensity = 3.3;
-    hemi.color.set(0x9fb2d4); hemi.groundColor.set(0x6a4c36); hemi.intensity = 0.42;
+    sun.position.copy(SUN_TGT).addScaledVector(SUN_DIR, 90); sun.color.set(0xffcf9e); sun.intensity = 3.0;
+    hemi.color.set(0xaebbd2); hemi.groundColor.set(0x6e5e50); hemi.intensity = 0.5;
     scene.background = ceuTex;
   }
   renderer.shadowMap.needsUpdate = true;
@@ -323,7 +343,7 @@ function mostrarCamadas(andar) {   // andar = null: prédio inteiro
 }
 // órbita lenta contínua com inércia
 const orb = { az: Math.PI + 0.62, el: 0.80, vel: 0.05, arr: null, alvo: new THREE.Vector3(23.6, 0, -8.7) };
-function raioMaquete() { const a = innerWidth / innerHeight; return 36 * Math.max(1, 1.15 / a); }
+function raioMaquete() { const a = innerWidth / innerHeight; return 36 * Math.max(1, 1.55 / a); }   // retrato: afasta até caber a largura do prédio
 function poseMaquete(andar, az) {
   const y = PAVS[andar].y, R = raioMaquete(), A = az === undefined ? orb.az : az;
   const alvo = orb.alvo.clone().setY(y + 0.8);
@@ -354,9 +374,37 @@ const NOS = {
       de: [[15.7, -4.1], [17.0, -4.6], [19.2, -4.75], [21.0, -4.75]] },
     { id: 'consult-01', nome: 'Consultório Indiferenciado 01', rotulo: 'CONSULT. INDIF. 01', frase: 'Mesa de carvalho, maca em vinil aqua, painel ripado e luz de 4000 K sobre o exame.', pos: [20.6, -14.4], yaw: yawTheta(-2.05), pitch: -0.08,
       de: [[21.0, -4.75], [22.6, -5.35], [26.8, -5.75], [28.3, -5.95], [28.85, -6.9], [28.9, -11.4], [28.2, -12.8], [26.0, -13.1], [21.6, -13.2], [20.75, -13.65], [20.6, -14.4]] }
+  ],
+  // 2º pavimento: ambientes reais da planta (ambientes-brutos.json / locais.json); trechos validados com a mobília do int-pav2 (488 passos, 0 colisões)
+  pav2: [
+    { id: 'pav2-kids', nome: 'Espaço infantil', rotulo: 'ESPAÇO KIDS', frase: 'Tapete macio, mesinha com banquinhos coloridos, estante baixa com brinquedos e pufes.', pos: [24.4, -4.9], yaw: yawPara(24.4, -4.9, 23.9, -1.3), pitch: -0.2 },
+    { id: 'pav2-espera', nome: 'Espera', rotulo: 'ESPERA', frase: 'Poltronas de couro caramelo junto ao hall da escada e do elevador, com arte em tons de terra.', pos: [24.4, -3.7], yaw: yawPara(24.4, -3.7, 21.9, -5.55), pitch: -0.08,
+      de: [[24.4, -4.9], [24.45, -4.3], [24.4, -3.7]] },
+    { id: 'pav2-ped03', nome: 'Consultório de pediatria 03', rotulo: 'CONSULT. PEDIATRIA 03', frase: 'Mesa de carvalho, cadeiras em linho aqua, maca e armário — luz neutra sobre o exame.', pos: [17.1, -3.5], yaw: yawPara(17.1, -3.5, 15.9, -1.2), pitch: -0.12,
+      de: [[24.4, -3.7], [23.0, -4.4], [21.5, -4.6], [18.2, -4.7], [17.3, -4.3], [17.1, -3.5]] },
+    { id: 'pav2-ped01', nome: 'Consultório de pediatria 01', rotulo: 'CONSULT. PEDIATRIA 01', frase: 'Consultório voltado ao norte: mesa junto à janela, maca na parede lateral e quadro colorido.', pos: [17.5, -6.7], yaw: yawPara(17.5, -6.7, 15.9, -8.9), pitch: -0.12,
+      de: [[17.1, -3.5], [17.2, -4.3], [17.4, -5.4], [17.5, -6.7]] },
+    { id: 'pav2-ped02', nome: 'Consultório de pediatria 02', rotulo: 'CONSULT. PEDIATRIA 02', frase: 'Mesma linguagem dos demais: carvalho, linho aqua e pendente de luz quente sobre a mesa.', pos: [19.5, -6.7], yaw: yawPara(19.5, -6.7, 20.6, -8.9), pitch: -0.12,
+      de: [[17.5, -6.7], [17.9, -5.6], [18.7, -5.5], [19.3, -6.0], [19.5, -6.7]] },
+    { id: 'pav2-ci06', nome: 'Consultório 06', rotulo: 'CONSULT. INDIF. 06', frase: 'Consultório indiferenciado com mesa, maca e armário embutido junto à porta.', pos: [24.6, -6.85], yaw: yawPara(24.6, -6.85, 23.3, -8.9), pitch: -0.12,
+      de: [[19.5, -6.7], [19.6, -5.5], [21.1, -4.6], [23.6, -4.8], [24.4, -5.4], [24.6, -6.85]] }
+  ],
+  // subsolos: garagens (sem mobília); nomes do locais.json; trechos validados (ss1 475 passos, ss2 154 passos, 0 colisões)
+  ss1: [
+    { id: 'portao-ss1', nome: 'Portão da garagem', frase: 'Entrada de veículos pela rua, no nível do subsolo 1.', pos: [7.6, -7.3], yaw: yawPara(7.6, -7.3, 1.5, -7.3), pitch: -0.04 },
+    { id: 'garagem-ss1', nome: 'Estacionamento coberto', frase: 'Vagas cobertas do subsolo 1, com acesso à escada e ao elevador.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 21.3, -8.6), pitch: -0.05,
+      de: [[7.6, -7.3], [11.5, -7.8], [16.0, -8.6]] },
+    { id: 'rampa-ss1', nome: 'Rampa interna · descida', frase: 'Rampa interna que liga o subsolo 1 ao subsolo 2.', pos: [27.9, -14.75], yaw: yawPara(27.9, -14.75, 20.0, -14.75), pitch: -0.1,
+      de: [[16.0, -8.6], [22.0, -10.2], [26.6, -11.2], [27.75, -11.9], [27.85, -13.2], [27.9, -14.75]] }
+  ],
+  ss2: [
+    { id: 'garagem-ss2', nome: 'Estacionamento coberto', frase: 'Vagas cobertas do subsolo 2.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 20.8, -8.6), pitch: -0.05 },
+    { id: 'rampa-ss2', nome: 'Rampa interna · subida', frase: 'Chegada da rampa interna que sobe para o subsolo 1.', pos: [8.6, -10.55], yaw: yawPara(8.6, -10.55, 15.0, -14.75), pitch: -0.06,
+      de: [[16.0, -8.6], [12.0, -9.6], [8.6, -10.55]] }
   ]
 };
-for (const andar in NOS) for (const n of NOS[andar]) n.area = areaDe(andar, n.rotulo);
+const TOUR_ORDEM = ['terreo', 'pav2', 'ss1', 'ss2'];
+for (const andar in NOS) for (const n of NOS[andar]) n.area = n.rotulo ? areaDe(andar, n.rotulo) : null;
 
 // ---------- estado ----------
 let modo = 'carregando';      // capa | maquete | entrando | tour | movendo | saindo | livre
@@ -382,7 +430,7 @@ const cardOver = $('cardOver'), cardTit = $('cardTit'), cardFrase = $('cardFrase
 const hudNome = $('hudNome'), hudSub = $('hudSub');
 const nivTit = $('nivTit'), nivSub = $('nivSub'), avisoNivel = $('avisoNivel');
 function fmtArea(a) { return a.toFixed(2).replace('.', ',') + ' m²'; }
-function marcarNiveis() { document.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('on', b.dataset.nivel === andarAtual)); }
+function marcarNiveis() { const a = (modo === 'tour' || modo === 'movendo' || modo === 'entrando') ? tour.andar : andarAtual; document.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('on', b.dataset.nivel === a)); }
 function atualizaCard() {
   const lista = NOS[tour.andar] || []; const n = lista[tour.i]; if (!n) return;
   cardOver.textContent = `${PAVS[tour.andar].nome} · ${String(tour.i + 1).padStart(2, '0')} / ${String(lista.length).padStart(2, '0')}`;
@@ -391,7 +439,11 @@ function atualizaCard() {
   cardArea.style.display = n.area ? '' : 'none';
   pontos.innerHTML = '';
   lista.forEach((q, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ponto' + (k === tour.i ? ' on' : ''); b.setAttribute('aria-label', q.nome); b.addEventListener('click', () => irNo(k)); pontos.appendChild(b); });
-  $('btnAnt').disabled = tour.i === 0; $('btnProx').disabled = tour.i === lista.length - 1;
+  const ka = TOUR_ORDEM.indexOf(tour.andar), ultimo = tour.i === lista.length - 1, primeiro = tour.i === 0;
+  $('btnAnt').disabled = primeiro && ka === 0; $('btnProx').disabled = ultimo && ka === TOUR_ORDEM.length - 1;
+  $('btnProxTxt').textContent = ultimo ? 'Próximo pavimento' : 'Próximo ambiente';
+  $('btnAntTxt').textContent = primeiro && ka > 0 ? 'Pavimento anterior' : 'Anterior';
+  marcarNiveis();
   desenhaMapa();
 }
 function atualizaNivelUI() {
@@ -408,7 +460,7 @@ function animar(o) { anim = Object.assign({ t0: performance.now() }, o); if (RED
 function irMaquete(andar, instantaneo) {
   andarAtual = andar; atualizaNivelUI();
   const go = () => {
-    mostrarCamadas(andar); setCorte(PAVS[andar].y + CORTE); setLuz('maquete');
+    mostrarCamadas(andar); setCorte(PAVS[andar].y + CORTE); setLuz('maquete'); loadInteriores(andar); usarLuzes(andar);
     const p = poseMaquete(andar); const o = olharDe(p.pos, p.alvo); aplicaCam(p.pos, o.yaw, o.pitch, p.fov);
     setModo('maquete'); mostraAviso(PAVS[andar].nome);
   };
@@ -431,7 +483,8 @@ function entrarTour() {
   }
   const portaAlvo = new THREE.Vector3(PORTA.x + 1.5, ye - 0.15, PORTA.z);
   const alvo0 = poseMaquete(andar).alvo;
-  mostrarCamadas(null); setLuz('ouro');
+  mostrarCamadas(null); setLuz('ouro'); loadInteriores(andar); usarLuzes(andar);
+  const kp = TOUR_ORDEM.indexOf(andar); if (kp >= 0 && kp < TOUR_ORDEM.length - 1) setTimeout(() => loadInteriores(TOUR_ORDEM[kp + 1]), 6000);   // pré-carga leve do próximo
   tour.andar = andar; tour.i = 0; tour.uYaw = tour.uPitch = 0;
   setModo('entrando'); atualizaCard();
   animar({
@@ -483,8 +536,29 @@ function irNo(k) {
     fim: () => chegouNo()
   });
 }
-function proximo() { irNo(tour.i + 1); }
-function anterior() { irNo(tour.i - 1); }
+function proximo() {
+  if (modo !== 'tour') return;
+  if (tour.i < NOS[tour.andar].length - 1) { irNo(tour.i + 1); return; }
+  const k = TOUR_ORDEM.indexOf(tour.andar); if (k < TOUR_ORDEM.length - 1) trocaAndarTour(TOUR_ORDEM[k + 1], 0);
+}
+function anterior() {
+  if (modo !== 'tour') return;
+  if (tour.i > 0) { irNo(tour.i - 1); return; }
+  const k = TOUR_ORDEM.indexOf(tour.andar); if (k > 0) { const a = TOUR_ORDEM[k - 1]; trocaAndarTour(a, NOS[a].length - 1); }
+}
+// troca de pavimento no tour: fusão curta (a escada e o elevador não são percorríveis no modelo) com o título do nível
+function trocaAndarTour(andar, i) {
+  if (modo !== 'tour' || !NOS[andar] || andar === tour.andar) return;
+  setModo('movendo'); loadInteriores(andar);
+  fadeTo(true, 380);
+  setTimeout(() => {
+    tour.andar = andar; tour.i = i; andarAtual = andar; usarLuzes(andar);
+    const n = NOS[andar][i]; aplicaCam(new THREE.Vector3(n.pos[0], PAVS[andar].y + EYE, n.pos[1]), n.yaw, n.pitch, fovInterior());
+    renderer.shadowMap.needsUpdate = true;
+    chegouNo(); mostraAviso(PAVS[andar].nome); fadeTo(false, 420);
+    const kp = TOUR_ORDEM.indexOf(andar); if (kp < TOUR_ORDEM.length - 1) setTimeout(() => loadInteriores(TOUR_ORDEM[kp + 1]), 6000);
+  }, 400);
+}
 function sairTour() {
   if (modo !== 'tour' && modo !== 'livre') return;
   const andar = modo === 'livre' ? livre.andar : tour.andar;
@@ -513,7 +587,7 @@ function entrarLivreEm(andar) {
   const p = LOCAIS.places.find(q => q.id === SPAWN_ID[andar]);
   fadeTo(true, 220);
   setTimeout(() => {
-    mostrarCamadas(null); setCorte(1e4); setLuz('ouro');
+    mostrarCamadas(null); setCorte(1e4); setLuz('ouro'); loadInteriores(andar); usarLuzes(andar);
     setModo('livre'); irPara(p, true); aplicaCam(camera.position, livre.yaw, livre.pitch, fovInterior());
     fadeTo(false, 260);
   }, 230);
@@ -534,7 +608,7 @@ function sairLivre() {
   let k = 0, d = 1e9; lista.forEach((n, j) => { const dd = Math.hypot(n.pos[0] - camera.position.x, n.pos[1] - camera.position.z); if (dd < d) { d = dd; k = j; } });
   fadeTo(true, 200);
   setTimeout(() => {
-    tour.andar = andar; tour.i = k; andarAtual = andar;
+    tour.andar = andar; tour.i = k; andarAtual = andar; usarLuzes(andar);
     const n = lista[k]; aplicaCam(new THREE.Vector3(n.pos[0], PAVS[andar].y + EYE, n.pos[1]), n.yaw, n.pitch, fovInterior());
     chegouNo(); fadeTo(false, 220);
   }, 210);
@@ -542,11 +616,13 @@ function sairLivre() {
 
 // ---------- minimapa (planta a partir de ambientes-brutos.json) ----------
 const mapa = $('mapa'), mctx = mapa.getContext('2d');
-const MB = { x0: 13.9, x1: 33.1, z0: -0.4, z1: 17.6 };
+const MB_OBRA = { x0: 13.9, x1: 33.1, z0: -0.4, z1: 17.6 }, MB_SUB = { x0: 0.5, x1: 33.1, z0: -0.4, z1: 17.6 };
+let MB = MB_OBRA;
 function desenhaMapa() {
   if (!body.classList.contains('mapaOn')) return;
   const W = mapa.width = mapa.clientWidth * Math.min(2, DPR), H = mapa.height = mapa.clientHeight * Math.min(2, DPR);
   const andar = (modo === 'tour' || modo === 'movendo' || modo === 'entrando') ? tour.andar : (modo === 'livre' ? livre.andar : andarAtual);
+  MB = andar.startsWith('ss') ? MB_SUB : MB_OBRA;
   const s = Math.min(W / (MB.x1 - MB.x0), H / (MB.z1 - MB.z0)) * 0.94;
   const ox = (W - s * (MB.x1 - MB.x0)) / 2, oz = (H - s * (MB.z1 - MB.z0)) / 2;
   const X = (x) => ox + (x - MB.x0) * s, Z = (z) => oz + (MB.z1 - z) * s;   // norte (z da planta maior) para cima
@@ -584,7 +660,7 @@ $('btnLivre').addEventListener('click', (e) => { e.preventDefault(); if (modo ==
 $('btnLivreVoltar').addEventListener('click', (e) => { e.preventDefault(); sairLivre(); });
 $('btnMapa').addEventListener('click', (e) => { e.preventDefault(); body.classList.toggle('mapaOn'); desenhaMapa(); });
 $('btnTela').addEventListener('click', (e) => { e.preventDefault(); const d = document; if (d.fullscreenElement) d.exitFullscreen && d.exitFullscreen(); else d.documentElement.requestFullscreen && d.documentElement.requestFullscreen().catch(() => {}); });
-document.querySelectorAll('[data-nivel]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); const a = b.dataset.nivel; if (modo === 'capa' || modo === 'maquete') irMaquete(a); }));
+document.querySelectorAll('[data-nivel]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); const a = b.dataset.nivel; if (modo === 'capa' || modo === 'maquete') irMaquete(a); else if (modo === 'tour') trocaAndarTour(a, 0); }));
 document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', (e) => {
   e.preventDefault(); const m = b.dataset.menu;
   if (m === 'ambientes') { if (modo === 'capa') { irMaquete('terreo', true); entrarTour(); } }
@@ -826,7 +902,7 @@ function frame(ts) {
 // ---------- QA ----------
 window.__qaFps = () => fps;
 window.__qaTier = () => ({ tier, ...TIERS[tier], aniso: ANISO, dpr: DPR, mobile: IS_MOBILE, reduce: REDUCE() });
-window.__qaEstado = () => ({ modo, andar: andarAtual, tourAndar: tour.andar, no: tour.i, nome: cardTit.textContent, cam: camera.position.toArray().map(v => +v.toFixed(3)), fov: +camera.fov.toFixed(1), corte: +clipPlane.constant.toFixed(2), anim: !!anim, interiores: intInfo });
+window.__qaEstado = () => ({ modo, andar: andarAtual, tourAndar: tour.andar, no: tour.i, nome: cardTit.textContent, cam: camera.position.toArray().map(v => +v.toFixed(3)), fov: +camera.fov.toFixed(1), corte: +clipPlane.constant.toFixed(2), anim: !!anim, interiores: intInfo, luzes: luzAndar });
 window.__qaMaquete = (a) => { irMaquete(a || 'terreo', true); return window.__qaEstado(); };
 window.__qaEntrarTour = () => entrarTour();
 window.__qaProximo = () => proximo();
@@ -837,8 +913,9 @@ window.__qaNos = () => Object.fromEntries(Object.entries(NOS).map(([k, v]) => [k
 // ---------- início ----------
 (async () => {
   try {
-    await Promise.all([loadSky(), loadModel(), loadInteriores()]);
+    await Promise.all([loadSky(), loadModel()]);
     buildAcabamentos();
+    loadInteriores('terreo');   // interiores do térreo logo depois da capa (não bloqueia a primeira imagem)
   } catch (e) {
     falha('Não foi possível carregar o modelo 3D. ' + (e && e.message ? e.message : ''), e);
     return;

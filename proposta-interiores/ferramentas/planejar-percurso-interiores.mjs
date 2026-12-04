@@ -10,13 +10,21 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read('docs/modelo/obra-dr-clovis-sem-draco.glb');
-const HIDE = new Set(['ss2', 'ss1', 'rampa', 'ss2slab', 'ss1slab', 'pav2', 'pav2Teto', 'caixa', 'fundacao']);
+const ANDAR = process.env.ANDAR || 'terreo';
+const YS = { ss2: -3.72, ss1: -1.12, terreo: 1.48, pav2: 5.16 };
+const HIDES = {
+  terreo: ['ss2', 'ss1', 'rampa', 'ss2slab', 'ss1slab', 'pav2', 'pav2Teto', 'caixa', 'fundacao'],
+  pav2: ['ss2', 'ss1', 'rampa', 'ss2slab', 'ss1slab', 'terreo', 'terreoTeto', 'caixa', 'fundacao'],
+  ss1: ['ss2', 'ss2slab', 'terreo', 'terreoTeto', 'pav2', 'pav2Teto', 'caixa', 'fundacao'],
+  ss2: ['ss1', 'ss1slab', 'terreo', 'terreoTeto', 'pav2', 'pav2Teto', 'caixa', 'fundacao', 'acesso'],
+};
+const HIDE = new Set(HIDES[ANDAR]);
 const meshes = [];
 for (const node of doc.getRoot().listNodes()) {
   const m = node.getMesh(); if (!m) continue;
   const ex = node.getExtras() || {};
   if (ex.until || ex.kind === 'label' || HIDE.has(ex.layer)) continue;
-  if (ex.only && !ex.only.split(',').includes('terreo')) continue;
+  if (ex.only && !ex.only.split(',').includes('obra')) continue;
   const mw = new THREE.Matrix4().fromArray(node.getWorldMatrix());
   for (const prim of m.listPrimitives()) {
     const pos = prim.getAttribute('POSITION'); if (!pos) continue;
@@ -31,9 +39,10 @@ for (const node of doc.getRoot().listNodes()) {
   }
 }
 // móveis da proposta (só peças com colisão)
-const doc2 = await io.read('docs/modelo/interiores.glb');
+const INTF = process.env.INTGLB || (ANDAR === 'terreo' ? 'docs/modelo/interiores.glb' : null);
+const doc2 = INTF ? await io.read(INTF) : null;
 let nMov = 0;
-for (const node of doc2.getRoot().listNodes()) {
+if (doc2) for (const node of doc2.getRoot().listNodes()) {
   const m = node.getMesh(); if (!m) continue;
   let col = 1, p = node;
   while (p) { const ex = p.getExtras ? (p.getExtras() || {}) : {}; if (ex.collide !== undefined) { col = ex.collide; break; } const ps = p.listParents().filter(x => x.propertyType === 'Node'); p = ps[0]; }
@@ -51,7 +60,7 @@ for (const node of doc2.getRoot().listNodes()) {
   }
 }
 console.log('malhas', meshes.length, 'moveis', nMov);
-const EYE = 1.65, YF = 1.48, OY = YF + EYE, RAIO = 0.30;
+const EYE = 1.65, YF = YS[ANDAR], OY = YF + EYE, RAIO = 0.30;
 const ray = new THREE.Raycaster();
 const o = new THREE.Vector3(), d = new THREE.Vector3(), nw = new THREE.Vector3(), nm = new THREE.Matrix3();
 function bloqueado(ox, oz, dx, dz) {
@@ -72,7 +81,7 @@ function temPiso(x, z) {
   return hs.length > 0 && hs[0].distance < EYE + 0.55;
 }
 // grade
-const S = 0.1, X0 = 12.0, X1 = 33.0, Z0 = -18.0, Z1 = 0.5;
+const S = 0.1, X0 = ANDAR.startsWith('ss') ? -10.0 : 12.0, X1 = 33.0, Z0 = -18.0, Z1 = 0.5;
 const NX = Math.round((X1 - X0) / S) + 1, NZ = Math.round((Z1 - Z0) / S) + 1;
 const cx = i => X0 + i * S, cz = k => Z0 + k * S;
 const ok = new Int8Array(NX * NZ).fill(-1);
@@ -150,7 +159,7 @@ if (args.curvas) {
     let prev = c.getPointAt(0), minFolga = 9;
     for (let s = 1; s <= n; s++) {
       const p = c.getPointAt(s / n);
-      const porta = prev.x < 14.75 && p.x > 14.0;   // travessia da porta de vidro (vão da porta da planta)
+      const porta = ANDAR === 'terreo' && prev.x < 14.75 && p.x > 14.0;   // travessia da porta de vidro (vão da porta da planta)
       const b = porta ? false : bloqueado(prev.x, prev.z, p.x - prev.x, p.z - prev.z);
       if (b || !temPiso(p.x, p.z)) falhas.push([nome, +p.x.toFixed(2), +p.z.toFixed(2), b || 'sem piso']);
       prev = p; total++;
@@ -158,4 +167,35 @@ if (args.curvas) {
     console.log('curva', nome, 'comprimento', L.toFixed(2), 'm', 'passos', n);
   }
   console.log('passos testados', total, 'falhas', falhas.length, JSON.stringify(falhas.slice(0, 10)));
+}
+// mapa ASCII (planta, z da planta crescendo para baixo): '#' parede a <=0,15 m, '.' livre, ' ' sem piso
+if (args.mapa) {
+  const [xa, xb, za, zb, st] = args.mapa;
+  let hdr = '      '; for (let x = xa; x <= xb + 1e-6; x += st) hdr += (Math.round(x * 10) % 10 === 0 ? String(Math.round(x) % 10) : ' ');
+  console.log(hdr);
+  for (let zp = za; zp <= zb + 1e-6; zp += st) {
+    let l = zp.toFixed(2).padStart(6);
+    for (let x = xa; x <= xb + 1e-6; x += st) {
+      const z = -zp;
+      if (!temPiso(x, z)) { l += ' '; continue; }
+      let b = false; for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) if (bloqueado(x, z, dx * 0.0, dz * 0.0 + 1e-4) || bloqueado(x, z, dx * 0.12, dz * 0.12)) { b = true; break; }
+      l += b ? '#' : '.';
+    }
+    console.log(l);
+  }
+}
+// mapa2: ocupação real vista de cima (sem raio de folga): '#' algo entre 0,2 m e 2,2 m acima do piso, '.' piso livre, ' ' vazio
+if (args.mapa2) {
+  const [xa, xb, za, zb, st] = args.mapa2;
+  let hdr = '      '; for (let x = xa; x <= xb + 1e-6; x += st) hdr += (Math.abs(x - Math.round(x)) < st / 2 ? String(((Math.round(x) % 10) + 10) % 10) : ' ');
+  console.log(hdr);
+  for (let zp = za; zp <= zb + 1e-6; zp += st) {
+    let l = zp.toFixed(2).padStart(6);
+    for (let x = xa; x <= xb + 1e-6; x += st) {
+      let w = false; ray.near = 0; ray.far = st;
+      for (const hy of [0.5, 1.2]) for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) { if (w) break; ray.set(o.set(x, YF + hy, -zp), d.set(dx, 0, dz)); if (ray.intersectObjects(meshes, false).length) w = true; }
+      l += w ? '#' : (temPiso(x, -zp) ? '.' : ' ');
+    }
+    console.log(l);
+  }
 }
