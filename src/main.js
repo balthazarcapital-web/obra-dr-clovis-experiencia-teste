@@ -1,0 +1,441 @@
+// Experiência Dr. Clóvis — capa editorial + entrada pela porta real + passeio 3D por rolagem.
+// Script clássico (IIFE) gerado com esbuild; three.js local; sem módulos, sem workers, sem Draco.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import ACAB from '../dados/paredes.json';
+
+const VERSAO = 'exp-clovis-m1';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const IS_TOUCH = ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
+const IS_MOBILE = IS_TOUCH || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+const mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const REDUCE = () => params.get('rm') === '1' || mqReduce.matches;
+const DPR = window.devicePixelRatio || 1;
+window.__qaVersao = VERSAO;
+
+function falha(msg, err) {
+  if (window.__expFalha) window.__expFalha(msg, err);
+  console.error(msg, err);
+}
+
+// ---------- qualidade adaptativa: primeiro efeitos e sombras, por último a resolução ----------
+const TIERS = [
+  { ao: true, shadows: true, pr: Math.min(DPR, 2) },
+  { ao: false, shadows: true, pr: Math.min(DPR, 2) },
+  { ao: false, shadows: false, pr: Math.min(DPR, 2) },
+  { ao: false, shadows: false, pr: Math.min(DPR, 1.5) },
+  { ao: false, shadows: false, pr: Math.max(1, Math.min(DPR, 1.25)) },
+  { ao: false, shadows: false, pr: 1 }
+];
+let tier = IS_MOBILE ? 1 : 0;
+if (IS_MOBILE) TIERS[1].pr = TIERS[2].pr = Math.min(DPR, 1.75);
+if (params.get('q') != null) tier = Math.max(0, Math.min(TIERS.length - 1, +params.get('q')));
+const autoQ = params.get('q') == null;
+
+// ---------- renderer / cena ----------
+const canvas = $('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  falha('Este navegador não abriu o WebGL (modo 3D interativo).', e);
+  throw e;
+}
+renderer.setPixelRatio(TIERS[tier].pr);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // cena e sol estáticos: a sombra é calculada uma vez
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+const ANISO = Math.min(MAX_ANISO, IS_MOBILE ? 4 : 8);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb9cfe0);   // sem névoa sobre o prédio
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.06, 900);
+scene.add(camera);
+
+// luz igual ao visualizador original (HDRI + hemisférica + sol na direção do render do Blender)
+const SUN_DIR = new THREE.Vector3(-0.74, 0.59, -0.33).normalize();
+const hemi = new THREE.HemisphereLight(0xe4eef6, 0x7a6a55, 0.36);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe8cc, 2.9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(IS_MOBILE ? 2048 : 4096, IS_MOBILE ? 2048 : 4096);
+sun.shadow.camera.near = 5; sun.shadow.camera.far = 200;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -40;
+sun.shadow.camera.right = sun.shadow.camera.top = 40;
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+const SUN_TGT = new THREE.Vector3(14, 0, -8);
+sun.position.copy(SUN_TGT).addScaledVector(SUN_DIR, 90);
+sun.target.position.copy(SUN_TGT);
+scene.add(sun, sun.target);
+// luz de preenchimento interna (como no passeio original), acompanha a câmera só do lado de dentro
+const fill = new THREE.PointLight(0xffd9ad, 0, 11, 2);
+fill.position.set(0.15, 0.1, -0.2);
+camera.add(fill);
+
+let composer = null, gtao = null;
+function setupComposer() {
+  if (composer || !TIERS[tier].ao) return;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+    gtao.output = GTAOPass.OUTPUT.Default;
+    gtao.blendIntensity = 0.8;
+    gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.0, samples: 12 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    composer.addPass(gtao);
+    composer.addPass(new OutputPass());
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(innerWidth, innerHeight);
+  } catch (e) { console.warn('AO desligado', e); composer = null; }
+}
+function applyTier() {
+  const t = TIERS[tier];
+  if (Math.abs(renderer.getPixelRatio() - t.pr) > 1e-3) { renderer.setPixelRatio(t.pr); resize(); }
+  if (!t.ao && composer) { composer.dispose && composer.dispose(); composer = null; gtao = null; }
+  if (t.ao) setupComposer();
+  if (sun.castShadow !== t.shadows) { sun.castShadow = t.shadows; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) { const a = Array.isArray(o.material) ? o.material : [o.material]; a.forEach(m => m.needsUpdate = true); } }); }
+}
+
+// ---------- materiais (mesmo ajuste do visualizador original; materiais do modelo preservados) ----------
+function prepMaterial(m) {
+  const n = m.name || '';
+  if (m.map) { m.map.anisotropy = ANISO; }
+  if (m.normalMap) m.normalMap.anisotropy = Math.min(4, ANISO);
+  m.envMapIntensity = 0.85;
+  if (n.startsWith('vidro_guarda')) Object.assign(m, { transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.15, depthWrite: false, envMapIntensity: 1.6 });
+  else if (n.startsWith('vidro_escuro')) Object.assign(m, { roughness: 0.06, metalness: 0.4, envMapIntensity: 1.5 });
+  else if (n.startsWith('vidro')) Object.assign(m, { transparent: true, opacity: 0.42, roughness: 0.03, metalness: 0.2, depthWrite: false, envMapIntensity: 1.8 });
+  else if (n.startsWith('luminaria')) m.emissiveIntensity = 2.0;
+  else if (/inox|aluminio|metal|acm_grafite|carro/.test(n)) m.envMapIntensity = 1.3;
+  m.side = THREE.FrontSide;
+}
+
+// ---------- pinturas e pisos do térreo (versão a4: sem móveis, tons claros, parede de destaque na recepção) ----------
+const Y = { terreo: 1.48 };
+const texLoader = new THREE.TextureLoader();
+const texCache = {};
+function texPBR(name) {
+  if (texCache[name]) return texCache[name];
+  const l = (suf, srgb) => { const t = texLoader.load('tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace; t.anisotropy = ANISO; return t; };
+  return (texCache[name] = { col: l('color', true), nor: l('nor'), rough: l('rough') });
+}
+function matPiso(tipo, wu, du) {
+  const src = texPBR(tipo === 'vinyl' ? 'woodfloor' : 'tiles107');
+  const tile = tipo === 'vinyl' ? 1.8 : (tipo === 'ceramic' ? 1.4 : 2.2);
+  return new THREE.MeshStandardMaterial({ map: src.col, normalMap: src.nor, roughnessMap: src.rough, roughness: tipo === 'vinyl' ? 0.55 : 0.28, metalness: 0.02, envMapIntensity: 0.7, color: tipo === 'ceramic' ? 0xf2f0ea : 0xffffff });
+}
+const matParedeCache = {};
+function matParede(hex) {
+  return matParedeCache[hex] || (matParedeCache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0, envMapIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+}
+function buildAcabamentos() {
+  const g = new THREE.Group(); g.name = 'acabamentos-a4';
+  for (const f of ACAB.floors) {
+    if (f.floor !== 'terreo') continue;
+    const w = f.x1 - f.x0, d = f.z1 - f.z0;
+    const geo = new THREE.PlaneGeometry(w, d);
+    const tile = f.mat === 'vinyl' ? 1.8 : (f.mat === 'ceramic' ? 1.4 : 2.2);
+    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / tile, uv.getY(k) * d / tile);
+    const m = new THREE.Mesh(geo, matPiso(f.mat, w, d));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set((f.x0 + f.x1) / 2, Y.terreo + 0.012, -(f.z0 + f.z1) / 2);
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  for (const p of ACAB.walls) {
+    if (p.floor !== 'terreo') continue;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(p.sx, p.sy, p.sz), matParede(p.color));
+    m.position.set(p.x, Y.terreo + p.y0 + p.sy / 2, -p.z);
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  scene.add(g);
+}
+
+// ---------- palavra CLÓVIS atrás do prédio (mesmo render, com profundidade: o prédio esconde parte das letras) ----------
+const TITULO = { x: 46, y: 10.5, z: -8.2, w: 52, cor: '#1f262b', op: 0.92 };
+let tituloMesh = null;
+function buildTitulo() {
+  const c = document.createElement('canvas');
+  c.width = 4096; c.height = 1162;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = TITULO.cor;
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  let fs = 1100;
+  const fonte = (s) => `600 ${s}px "Didot", "Bodoni 72", "Playfair Display", "Noto Serif Display", "Noto Serif", Georgia, "DejaVu Serif", "Times New Roman", serif`;
+  g.font = fonte(fs);
+  while (g.measureText('CLÓVIS').width > c.width * 0.96 && fs > 200) { fs -= 20; g.font = fonte(fs); }
+  if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
+  g.fillText('CLÓVIS', c.width / 2, c.height * 0.93);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = MAX_ANISO;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: TITULO.op, alphaTest: 0.02, depthWrite: false, toneMapped: false, side: THREE.FrontSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(TITULO.w, TITULO.w * c.height / c.width), mat);
+  mesh.userData.aspecto = c.height / c.width;
+  mesh.rotation.y = -Math.PI / 2;     // virado para oeste (para a rua)
+  mesh.renderOrder = -1;              // desenhado antes do prédio; o prédio cobre por profundidade
+  mesh.name = 'titulo-clovis';
+  scene.add(mesh);
+  tituloMesh = mesh;
+  posTitulo();
+  return mesh;
+}
+function posTitulo(o) {
+  if (!tituloMesh) return;
+  const t = Object.assign({}, poseCapa().titulo, o || {});
+  tituloMesh.position.set(t.x, t.y, t.z);
+  const k = t.w / TITULO.w;
+  tituloMesh.scale.set(k, k, 1);
+}
+
+// ---------- câmeras-chave ----------
+const EYE = 1.65, YOLHO = Y.terreo + EYE;
+const PORTA = { x: 14.44, z: -4.59, y: Y.terreo };          // vão de vidro entre montantes z −3,90 / −5,16 (porta da planta)
+const FORA = new THREE.Vector3(12.9, YOLHO, PORTA.z);          // em frente à porta, do lado de fora
+// grande angular (~24 mm equivalente: ~74° na horizontal), na altura dos olhos; no retrato o vertical é limitado a 90°
+const HFOV_IN = 74;
+function fovInterior() { const a = innerWidth / innerHeight; const v = 2 * Math.atan(Math.tan(HFOV_IN * Math.PI / 360) / a) * 180 / Math.PI; return Math.max(56, Math.min(90, v)); }
+function poseCapa() {
+  const a = innerWidth / innerHeight;
+  const P = JSON.parse(JSON.stringify(window.__qaCapa || {}));
+  for (const k in P) for (const f of ['pos', 'tgt']) if (Array.isArray(P[k][f])) P[k][f] = new THREE.Vector3(...P[k][f]);
+  if (a < 0.8) return Object.assign({ pos: new THREE.Vector3(-6, 4.0, -5.4), tgt: new THREE.Vector3(20, 10.2, -5.8), fov: 66, titulo: { x: 40, y: 19.5, z: -5.9, w: 27 } }, P.retrato);
+  if (a < 1.25) return Object.assign({ pos: new THREE.Vector3(-9, 3.4, -5.0), tgt: new THREE.Vector3(20, 8.4, -6.4), fov: 46, titulo: { x: 44, y: 16, z: -7, w: 44 } }, P.quadrado);
+  return Object.assign({ pos: new THREE.Vector3(-8, 3.2, -5.0), tgt: new THREE.Vector3(20, 8.2, -6.6), fov: 36, titulo: { x: 46, y: 14.2, z: -7.6, w: 56 } }, P.paisagem);
+}
+function dirDe(theta) { return new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta)); }
+
+// ---------- percurso (validado com a colisão do passeio: ferramentas/planejar-percurso.mjs) ----------
+// θ: 0 = leste (+x), −π/2 = norte (−z, planta para cima), +π/2 = sul.
+const TRECHOS = [
+  { nome: 'Recepção', sub: 'Recepção e espera · térreo', pts: [[12.9, -4.59], [14.2, -4.59], [15.0, -4.65], [16.0, -5.6]], rest: -0.35 },
+  { nome: 'Espera', sub: 'Espera · térreo', pts: [[16.0, -5.6], [17.9, -5.95], [19.9, -6.15]], rest: 0.0 },
+  { nome: 'Consultório', sub: 'Consultório indiferenciado 05 · térreo', pts: [[19.9, -6.15], [25.2, -5.5], [30.4, -4.85]], rest: 0.2 }
+];
+const ENTRADA_THETA = 0;
+for (const t of TRECHOS) {
+  t.curve = new THREE.CatmullRomCurve3(t.pts.map(p => new THREE.Vector3(p[0], YOLHO, p[1])), false, 'centripetal');
+}
+if (window.__expRest) window.__expRest.forEach((v, i) => { if (TRECHOS[i]) TRECHOS[i].rest = v; });
+const MOVE = 0.7;
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const easeIO = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function mixAng(a, b, t) { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * t; }
+function poseInterior(q) {
+  q = Math.min(1, Math.max(0, q));
+  const n = TRECHOS.length;
+  const f = Math.min(n - 1e-6, q * n), i = Math.floor(f), u = f - i;
+  const tr = TRECHOS[i];
+  const e = easeIO(Math.min(1, u / MOVE));
+  const pos = tr.curve.getPointAt(e);
+  const tan = tr.curve.getTangentAt(Math.min(0.999, Math.max(0.001, e)));
+  const thTan = Math.atan2(tan.z, tan.x);
+  const prev = i === 0 ? ENTRADA_THETA : TRECHOS[i - 1].rest;
+  let th = mixAng(prev, thTan, smooth(0, 0.3, e));
+  th = mixAng(th, tr.rest, smooth(0.62, 1, e));
+  const resting = u >= MOVE;
+  return { pos, th, i, u, resting, nome: resting ? tr.nome : (i === 0 && u < 0.08 ? 'Entrada' : ''), sub: resting ? tr.sub : (i === 0 && u < 0.08 ? 'Porta principal · fachada oeste' : '') };
+}
+
+// ---------- estado ----------
+let modo = 'carregando';      // capa | indo | dentro | voltando
+let anim = null;
+let progAlvo = 0, progVis = 0;
+const _tgt = new THREE.Vector3();
+function setCam(pos, tgt, fov) {
+  camera.position.copy(pos);
+  camera.lookAt(tgt);
+  if (Math.abs(camera.fov - fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+function interiorTarget(p) { return _tgt.copy(p.pos).add(dirDe(p.th)).setY(p.pos.y - 0.02); }
+
+// ---------- DOM ----------
+const body = document.body;
+const hudNome = $('hudNome'), hudSub = $('hudSub'), barra = $('barra'), hotspot = $('porta');
+const fadeEl = $('fade');
+function setModo(m) {
+  modo = m;
+  body.dataset.modo = m;
+}
+function scrollMax() { return Math.max(1, document.documentElement.scrollHeight - innerHeight); }
+function lerScroll() { progAlvo = Math.min(1, Math.max(0, (window.scrollY || window.pageYOffset || 0) / scrollMax())); }
+addEventListener('scroll', () => { if (modo === 'dentro') lerScroll(); }, { passive: true });
+
+function fadeTo(on, ms) { fadeEl.style.transitionDuration = ms + 'ms'; fadeEl.style.opacity = on ? '1' : '0'; }
+
+function entrar() {
+  if (modo !== 'capa') return;
+  const c = poseCapa();
+  const fim = { pos: FORA.clone(), tgt: FORA.clone().add(dirDe(ENTRADA_THETA)).setY(YOLHO - 0.02), fov: fovInterior() };
+  window.scrollTo(0, 0); progAlvo = progVis = 0;
+  setModo('indo');
+  if (REDUCE()) {
+    fadeTo(true, 200);
+    setTimeout(() => { setCam(fim.pos, fim.tgt, fim.fov); setModo('dentro'); lerScroll(); fadeTo(false, 200); }, 210);
+    return;
+  }
+  anim = { t0: performance.now(), dur: 1200, a: { pos: camera.position.clone(), tgt: c.tgt.clone(), fov: camera.fov }, b: fim, fim: () => { setModo('dentro'); lerScroll(); } };
+}
+function voltar() {
+  if (modo !== 'dentro') return;
+  const c = poseCapa();
+  setModo('voltando');
+  const atual = poseInterior(progVis);
+  const a = { pos: camera.position.clone(), tgt: interiorTarget(atual).clone(), fov: camera.fov };
+  const terminar = () => { window.scrollTo(0, 0); progAlvo = progVis = 0; hudNome.textContent = ''; hudSub.textContent = ''; body.classList.remove('repouso'); barra.style.transform = 'scaleX(0)'; setModo('capa'); };
+  if (REDUCE() || atual.pos.x > 15.5) {
+    // de dentro do prédio a volta é por fusão (~400 ms) para não atravessar paredes
+    fadeTo(true, 200);
+    setTimeout(() => { setCam(c.pos, c.tgt, c.fov); terminar(); fadeTo(false, 200); }, 210);
+    return;
+  }
+  anim = { t0: performance.now(), dur: 1200, a, b: c, fim: terminar };
+}
+hotspot.addEventListener('click', (e) => { e.preventDefault(); entrar(); });
+$('voltar').addEventListener('click', (e) => { e.preventDefault(); voltar(); });
+$('entrarTxt').addEventListener('click', (e) => { e.preventDefault(); entrar(); });
+
+function posHotspot() {
+  if (modo !== 'capa') return;
+  const p = new THREE.Vector3(PORTA.x - 0.12, PORTA.y + 1.05, PORTA.z).project(camera);
+  const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight;
+  hotspot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  window.__qaPortaTela = { x, y, visivel: p.z < 1 && x > 0 && y > 0 && x < innerWidth && y < innerHeight };
+}
+
+// ---------- carga ----------
+const loadTxt = $('loadTxt'), loadBar = $('loadBar');
+const manager = new THREE.LoadingManager();
+const partes = [];
+function loadSky() {
+  return new Promise((res) => {
+    new RGBELoader(manager).load('modelo/ceu_1k.hdr', (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromEquirectangular(hdr).texture;
+      scene.background = hdr;
+      scene.backgroundIntensity = 0.9;
+      pm.dispose();
+      res();
+    }, undefined, () => res());
+  });
+}
+function loadModel() {
+  return new Promise((res, rej) => {
+    new GLTFLoader(manager).load('modelo/obra-dr-clovis-sem-draco.glb?v=' + VERSAO, (gltf) => {
+      const root = gltf.scene;
+      root.traverse(o => {
+        const u = o.userData || {};
+        if (!u.layer) return;
+        // estado "obra concluída" do visualizador original (t = 1): some o que só existe durante a obra e os rótulos
+        if (u.until || u.kind === 'label' || (u.only && !u.only.split(',').includes('obra'))) { o.visible = false; return; }
+        partes.push(o);
+      });
+      root.traverse(o => {
+        if (!o.isMesh) return;
+        const arr = Array.isArray(o.material) ? o.material : [o.material];
+        arr.forEach(prepMaterial);
+        const glass = arr.every(m => (m.name || '').startsWith('vidro') && m.transparent);
+        o.castShadow = !glass && !(arr[0].name || '').startsWith('luminaria');
+        o.receiveShadow = true;
+      });
+      scene.add(root);
+      res(gltf);
+    }, (ev) => {
+      if (ev.total) {
+        const p = ev.loaded / ev.total;
+        loadBar.style.width = (p * 100).toFixed(0) + '%';
+        loadTxt.textContent = `Carregando o modelo 3D… ${(p * 100).toFixed(0)}%`;
+      } else if (ev.loaded) loadTxt.textContent = `Carregando o modelo 3D… ${(ev.loaded / 1048576).toFixed(1)} MB`;
+    }, (e) => rej(e));
+  });
+}
+
+// ---------- loop ----------
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
+  if (modo === 'capa') { const c = poseCapa(); setCam(c.pos, c.tgt, c.fov); }
+  posTitulo();
+}
+addEventListener('resize', resize);
+
+let fps = 0, nF = 0, tF = performance.now(), lastTs = performance.now(), lentos = 0, rapidos = 0;
+function ajustaQualidade() {
+  if (!autoQ || document.hidden) return;
+  if (fps < 38 && tier < TIERS.length - 1) { if (++lentos >= 2) { tier++; lentos = 0; applyTier(); } }
+  else lentos = 0;
+}
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.25, (ts - lastTs) / 1000) || 0.016; lastTs = ts;
+  nF++; if (ts - tF >= 1000) { fps = Math.round(nF * 1000 / (ts - tF)); nF = 0; tF = ts; ajustaQualidade(); }
+  if (anim) {
+    const k = Math.min(1, (ts - anim.t0) / anim.dur), e = easeIO(k);
+    const p = anim.a.pos.clone().lerp(anim.b.pos, e);
+    const t = anim.a.tgt.clone().lerp(anim.b.tgt, e);
+    setCam(p, t, anim.a.fov + (anim.b.fov - anim.a.fov) * e);
+    if (k >= 1) { const f = anim.fim; anim = null; f && f(); }
+  } else if (modo === 'dentro') {
+    progVis = REDUCE() ? progAlvo : progVis + (progAlvo - progVis) * (1 - Math.exp(-dt * 3.2))   // inércia: desacelera suave quando a rolagem para;
+    if (Math.abs(progAlvo - progVis) < 2e-5) progVis = progAlvo;
+    const p = poseInterior(progVis);
+    setCam(p.pos, interiorTarget(p), fovInterior());
+    barra.style.transform = `scaleX(${progVis.toFixed(4)})`;
+    if (hudNome.textContent !== p.nome) { hudNome.textContent = p.nome; hudSub.textContent = p.sub; }
+    body.classList.toggle('repouso', !!p.nome);
+  } else if (modo === 'capa') {
+    posHotspot();
+  }
+  fill.intensity = camera.position.x > PORTA.x ? Math.min(1.1, (camera.position.x - PORTA.x) * 2) : 0;
+  if (composer) composer.render(); else renderer.render(scene, camera);
+}
+
+// ---------- QA ----------
+window.__qaFps = () => fps;
+window.__qaTier = () => ({ tier, ...TIERS[tier], aniso: ANISO, dpr: DPR, mobile: IS_MOBILE, reduce: REDUCE() });
+window.__qaEstado = () => ({ modo, progAlvo: +progAlvo.toFixed(4), progVis: +progVis.toFixed(4), cam: camera.position.toArray().map(v => +v.toFixed(3)), fov: camera.fov, nome: hudNome.textContent, porta: window.__qaPortaTela, anim: !!anim });
+window.__qaCam = (p, t, fov) => { anim = null; setModo('qa'); setCam(new THREE.Vector3(...p), new THREE.Vector3(...t), fov || camera.fov); renderer.shadowMap.needsUpdate = true; if (composer) composer.render(); else renderer.render(scene, camera); return true; };
+window.__qaInterior = (q) => { const p = poseInterior(q); return { pos: p.pos.toArray().map(v => +v.toFixed(3)), th: +p.th.toFixed(3), nome: p.nome, i: p.i, u: +p.u.toFixed(3) }; };
+window.__qaEntrar = () => entrar();
+window.__qaTitulo = (o) => { posTitulo(o); return true; };
+window.__qaVoltar = () => voltar();
+window.__qaTrechos = () => TRECHOS.map(t => ({ nome: t.nome, rest: t.rest, pts: t.pts }));
+
+// ---------- início ----------
+(async () => {
+  try {
+    await Promise.all([loadSky(), loadModel()]);
+    buildAcabamentos();
+  } catch (e) {
+    falha('Não foi possível carregar o modelo 3D. ' + (e && e.message ? e.message : ''), e);
+    return;
+  }
+  buildTitulo();
+  resize();
+  const c = poseCapa();
+  setCam(c.pos, c.tgt, c.fov);
+  renderer.shadowMap.needsUpdate = true;
+  applyTier();
+  setModo('capa');
+  const ld = $('loading'); ld.style.opacity = '0'; setTimeout(() => ld.remove(), 700);
+  window.__qaReady = true;
+  requestAnimationFrame(frame);
+})();

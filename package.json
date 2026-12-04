@@ -1,0 +1,22 @@
+{
+  "name": "experiencia-clovis",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
+    "three": "^0.160.0",
+    "three-mesh-bvh": "^0.7.8"
+  }
+}

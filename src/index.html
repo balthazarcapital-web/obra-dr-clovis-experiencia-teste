@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#0f1417">
+<link rel="icon" href="data:,">
+<title>Clínica Dr. Clóvis · prévia de teste</title>
+<style>
+  :root { --tinta: #f4f1ea; --escuro: #0f1417; --acento: #e9d9b8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--escuro); color: var(--tinta); font-family: "Helvetica Neue", "Inter", "Segoe UI", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body[data-modo="dentro"] { overflow-y: auto; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: pan-y; }
+  #rolagem { height: 0; }
+  body[data-modo="dentro"] #rolagem { height: 600vh; }
+  /* capa editorial */
+  #capa { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s ease; }
+  body:not([data-modo="capa"]) #capa { opacity: 0; }
+  #capa .topo { position: absolute; top: max(22px, env(safe-area-inset-top)); left: 28px; right: 28px; display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; letter-spacing: .32em; text-transform: uppercase; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+  #capa .rodape { position: absolute; left: 28px; right: 28px; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; text-shadow: 0 1px 14px rgba(0,0,0,.45); }
+  #capa h1 { margin: 0; font-family: "Didot", "Bodoni 72", "Playfair Display", "Noto Serif Display", Georgia, serif; font-weight: 400; font-size: clamp(22px, 3.2vw, 44px); line-height: 1.05; letter-spacing: .01em; }
+  #capa h1 small { display: block; font-family: inherit; font-size: .42em; letter-spacing: .3em; text-transform: uppercase; margin-top: 10px; opacity: .85; }
+  #entrarTxt { pointer-events: auto; background: none; border: 0; color: var(--tinta); font: inherit; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; cursor: pointer; padding: 10px 0; border-bottom: 1px solid rgba(244,241,234,.6); white-space: nowrap; }
+  /* ponto de luz na porta */
+  #porta { position: fixed; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 0; padding: 0; background: transparent; cursor: pointer; display: none; -webkit-tap-highlight-color: transparent; }
+  body[data-modo="capa"] #porta { display: block; }
+  #porta::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff6e2; box-shadow: 0 0 10px 3px rgba(255,236,196,.9), 0 0 26px 8px rgba(255,226,170,.35); }
+  #porta::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 1px solid rgba(255,244,220,.8); animation: pulso 2.4s ease-out infinite; }
+  @keyframes pulso { 0% { transform: scale(.45); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+  #porta span { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  /* interior */
+  #ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+  body[data-modo="dentro"] #ui { opacity: 1; }
+  #barraFundo { position: fixed; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.18); }
+  #barra { position: absolute; inset: 0; background: var(--tinta); transform-origin: 0 50%; transform: scaleX(0); }
+  #voltar { pointer-events: auto; position: fixed; top: max(14px, env(safe-area-inset-top)); right: 16px; background: rgba(15,20,23,.42); color: var(--tinta); border: 1px solid rgba(244,241,234,.35); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  body[data-modo="capa"] #voltar, body[data-modo="carregando"] #voltar { display: none; }
+  #hud { position: fixed; left: 28px; bottom: max(34px, env(safe-area-inset-bottom)); opacity: 0; transform: translateX(-14px); transition: opacity .7s ease, transform .7s ease; text-shadow: 0 1px 14px rgba(0,0,0,.55); }
+  body.repouso #hud { opacity: 1; transform: none; }
+  #hudNome { font-family: "Helvetica Neue", "Inter", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #fff; font-size: clamp(30px, 5.4vw, 68px); line-height: 1; }
+  #hudSub { margin-top: 8px; font-size: 11px; letter-spacing: .26em; text-transform: uppercase; opacity: .85; }
+  #dica { position: fixed; right: 22px; bottom: max(34px, env(safe-area-inset-bottom)); font-size: 10px; letter-spacing: .24em; text-transform: uppercase; opacity: .75; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  #fade { position: fixed; inset: 0; background: var(--escuro); opacity: 0; pointer-events: none; transition: opacity 200ms linear; }
+  /* carga e falha */
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--escuro); transition: opacity .6s ease; z-index: 5; }
+  #loading .nome { font-family: "Didot", "Bodoni 72", "Playfair Display", Georgia, serif; font-size: 34px; letter-spacing: .12em; }
+  #loadTxt { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
+  #loadTrilho { width: min(260px, 60vw); height: 1px; background: rgba(255,255,255,.2); }
+  #loadBar { height: 1px; width: 0; background: var(--tinta); transition: width .2s; }
+  #falha { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 28px; background: var(--escuro); z-index: 9; }
+  #falha.on { display: flex; }
+  #falha div { max-width: 520px; line-height: 1.5; font-size: 15px; }
+  #falha h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 0 0 12px; }
+  #falha a { color: var(--acento); }
+  #falha code { font-size: 12px; opacity: .7; word-break: break-word; }
+  @media (max-width: 640px) {
+    #capa .topo { left: 18px; right: 18px; font-size: 9px; letter-spacing: .24em; }
+    #capa .rodape { left: 18px; right: 18px; flex-direction: column; align-items: flex-start; gap: 14px; }
+    #hud { left: 18px; }
+    #dica { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #porta::after { animation: none; opacity: .6; transform: scale(1); }
+    #hud, #capa, #ui { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body data-modo="carregando">
+<canvas id="c" aria-label="Modelo 3D da Clínica Dr. Clóvis"></canvas>
+<div id="rolagem"></div>
+
+<section id="capa" aria-label="Capa">
+  <div class="topo"><span>Absolutta Engenharia</span><span>Curitiba · PR</span></div>
+  <div class="rodape">
+    <h1>Clínica Dr. Clóvis<small>Projeto em execução · prévia</small></h1>
+    <button type="button" id="entrarTxt">Toque na luz da porta para entrar →</button>
+  </div>
+</section>
+<button type="button" id="porta" aria-label="Entrar pela porta principal"><span>Entrar</span></button>
+
+<div id="ui">
+  <div id="barraFundo"><div id="barra"></div></div>
+  <button type="button" id="voltar">Voltar à fachada</button>
+  <div id="hud" aria-live="polite"><div id="hudNome"></div><div id="hudSub"></div></div>
+  <div id="dica">Role para avançar · role para cima para voltar</div>
+</div>
+<div id="fade"></div>
+
+<div id="loading"><div class="nome">CLÓVIS</div><div id="loadTrilho"><div id="loadBar"></div></div><div id="loadTxt">Preparando…</div></div>
+
+<div id="falha" role="alert"><div>
+  <h2>O modo 3D interativo não abriu neste navegador</h2>
+  <p id="falhaMsg">Este aparelho ou navegador não conseguiu iniciar o WebGL.</p>
+  <p>Tente abrir o link no Chrome (Android) ou Safari atualizado. Enquanto isso, a planta está disponível como opção separada:</p>
+  <p><a href="https://balthazarcapital-web.github.io/obra-dr-clovis-prototipo/planta-2d.html" rel="noopener">Abrir a planta 2D da obra</a></p>
+  <p><code id="falhaDet"></code></p>
+</div></div>
+
+<script>
+  // Verificação clássica (sem módulos): mostra o aviso na tela se o WebGL ou o script falhar.
+  (function () {
+    function mostra(msg, det) {
+      var f = document.getElementById('falha'); f.className = 'on';
+      if (msg) document.getElementById('falhaMsg').textContent = msg;
+      if (det) document.getElementById('falhaDet').textContent = String(det).slice(0, 300);
+      var l = document.getElementById('loading'); if (l) l.style.display = 'none';
+      window.__qaFalha = msg + (det ? ' | ' + det : '');
+    }
+    window.__expFalha = function (msg, err) { mostra(msg, err && (err.message || err)); };
+    var ok = false;
+    try { var cv = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (cv.getContext('webgl2') || cv.getContext('webgl') || cv.getContext('experimental-webgl'))); } catch (e) {}
+    if (!ok) { window.__semWebGL = true; mostra('Este aparelho ou navegador não conseguiu iniciar o WebGL, que o modo 3D interativo precisa.'); return; }
+    window.addEventListener('error', function (e) { if (!window.__qaReady) mostra('Ocorreu um erro ao abrir o modo 3D.', e.message || (e.target && e.target.src)); });
+    setTimeout(function () { if (!window.__qaReady && !window.__qaFalha) document.getElementById('loadTxt').textContent = 'Ainda carregando… conexões lentas podem levar até 1 minuto.'; }, 25000);
+  })();
+</script>
+<script src="app.js?v=__VERSAO__" onerror="window.__expFalha && window.__expFalha('Não foi possível baixar o programa do modo 3D (app.js).')"></script>
+</body>
+</html>

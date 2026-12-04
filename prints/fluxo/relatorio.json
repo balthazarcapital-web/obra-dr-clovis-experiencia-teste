@@ -1,0 +1,760 @@
+{
+ "desk": {
+  "carga_ms": 942,
+  "falha": null,
+  "tier": {
+   "tier": 1,
+   "ao": false,
+   "shadows": true,
+   "pr": 1,
+   "aniso": 8,
+   "dpr": 1,
+   "mobile": false,
+   "reduce": false
+  },
+  "porta": {
+   "x": 735.0358131996056,
+   "y": 657.9139039254003,
+   "visivel": true
+  },
+  "meio": {
+   "modo": "indo",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -3.99,
+    3.187,
+    -4.921
+   ],
+   "fov": 39.837122963002294,
+   "nome": "",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": true
+  },
+  "chegada": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 56,
+   "nome": "Entrada",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente1": {
+   "modo": "dentro",
+   "progAlvo": 0.15,
+   "progVis": 0.1447,
+   "cam": [
+    15.48,
+    3.13,
+    -5.038
+   ],
+   "fov": 56,
+   "nome": "",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente2": {
+   "modo": "dentro",
+   "progAlvo": 0.3,
+   "progVis": 0.2941,
+   "cam": [
+    16,
+    3.13,
+    -5.6
+   ],
+   "fov": 56,
+   "nome": "Recepção",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "tras": {
+   "modo": "dentro",
+   "progAlvo": 0.175,
+   "progVis": 0.1775,
+   "cam": [
+    15.865,
+    3.13,
+    -5.464
+   ],
+   "fov": 56,
+   "nome": "",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "repousos": [
+   {
+    "q": 0.29,
+    "nome": "Recepção",
+    "cam": [
+     16,
+     3.13,
+     -5.6
+    ]
+   },
+   {
+    "q": 0.62,
+    "nome": "Espera",
+    "cam": [
+     19.9,
+     3.13,
+     -6.15
+    ]
+   },
+   {
+    "q": 0.98,
+    "nome": "Consultório",
+    "cam": [
+     30.4,
+     3.13,
+     -4.85
+    ]
+   }
+  ],
+  "fps": 6,
+  "tierFim": {
+   "tier": 5,
+   "ao": false,
+   "shadows": false,
+   "pr": 1,
+   "aniso": 8,
+   "dpr": 1,
+   "mobile": false,
+   "reduce": false
+  },
+  "inicio": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0.009,
+   "cam": [
+    12.901,
+    3.13,
+    -4.59
+   ],
+   "fov": 56,
+   "nome": "Entrada",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "voltou": {
+   "modo": "capa",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -8,
+    3.2,
+    -5
+   ],
+   "fov": 36,
+   "nome": "",
+   "porta": {
+    "x": 735.0358131996056,
+    "y": 657.9139039254003,
+    "visivel": true
+   },
+   "anim": false,
+   "scrollY": 0
+  },
+  "errs": []
+ },
+ "cel": {
+  "carga_ms": 405,
+  "falha": null,
+  "tier": {
+   "tier": 1,
+   "ao": false,
+   "shadows": true,
+   "pr": 1.75,
+   "aniso": 4,
+   "dpr": 2.625,
+   "mobile": true,
+   "reduce": false
+  },
+  "porta": {
+   "x": 246.73955084967918,
+   "y": 680.3214605589919,
+   "visivel": true
+  },
+  "meio": {
+   "modo": "indo",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -6,
+    4,
+    -5.4
+   ],
+   "fov": 66,
+   "nome": "",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": true
+  },
+  "chegada": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente1": {
+   "modo": "dentro",
+   "progAlvo": 0.1279,
+   "progVis": 0.1279,
+   "cam": [
+    15.085,
+    3.13,
+    -4.694
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente2": {
+   "modo": "dentro",
+   "progAlvo": 0.2557,
+   "progVis": 0.2557,
+   "cam": [
+    16,
+    3.13,
+    -5.6
+   ],
+   "fov": 90,
+   "nome": "Recepção",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "tras": {
+   "modo": "dentro",
+   "progAlvo": 0.1497,
+   "progVis": 0.1497,
+   "cam": [
+    15.563,
+    3.13,
+    -5.128
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "repousos": [
+   {
+    "q": 0.29,
+    "nome": "Recepção",
+    "cam": [
+     16,
+     3.13,
+     -5.6
+    ]
+   },
+   {
+    "q": 0.62,
+    "nome": "Espera",
+    "cam": [
+     19.9,
+     3.13,
+     -6.15
+    ]
+   },
+   {
+    "q": 0.98,
+    "nome": "Consultório",
+    "cam": [
+     30.4,
+     3.13,
+     -4.85
+    ]
+   }
+  ],
+  "fps": 10,
+  "tierFim": {
+   "tier": 5,
+   "ao": false,
+   "shadows": false,
+   "pr": 1,
+   "aniso": 4,
+   "dpr": 2.625,
+   "mobile": true,
+   "reduce": false
+  },
+  "inicio": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0.0025,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "voltou": {
+   "modo": "capa",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -6,
+    4,
+    -5.4
+   ],
+   "fov": 66,
+   "nome": "Espera",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false,
+   "scrollY": 0
+  },
+  "errs": []
+ },
+ "webview": {
+  "carga_ms": 369,
+  "falha": null,
+  "tier": {
+   "tier": 1,
+   "ao": false,
+   "shadows": true,
+   "pr": 1.75,
+   "aniso": 4,
+   "dpr": 2.75,
+   "mobile": true,
+   "reduce": false
+  },
+  "porta": {
+   "x": 234.39000849516606,
+   "y": 632.7361343559587,
+   "visivel": true
+  },
+  "meio": {
+   "modo": "indo",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -5.061,
+    3.957,
+    -5.36
+   ],
+   "fov": 67.1923208410172,
+   "nome": "",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": true
+  },
+  "chegada": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente1": {
+   "modo": "dentro",
+   "progAlvo": 0.1375,
+   "progVis": 0.1375,
+   "cam": [
+    15.337,
+    3.13,
+    -4.893
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente2": {
+   "modo": "dentro",
+   "progAlvo": 0.275,
+   "progVis": 0.275,
+   "cam": [
+    16,
+    3.13,
+    -5.6
+   ],
+   "fov": 90,
+   "nome": "Recepção",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "tras": {
+   "modo": "dentro",
+   "progAlvo": 0.161,
+   "progVis": 0.161,
+   "cam": [
+    15.714,
+    3.13,
+    -5.298
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "repousos": [
+   {
+    "q": 0.29,
+    "nome": "Recepção",
+    "cam": [
+     16,
+     3.13,
+     -5.6
+    ]
+   },
+   {
+    "q": 0.62,
+    "nome": "Espera",
+    "cam": [
+     19.9,
+     3.13,
+     -6.15
+    ]
+   },
+   {
+    "q": 0.98,
+    "nome": "Consultório",
+    "cam": [
+     30.4,
+     3.13,
+     -4.85
+    ]
+   }
+  ],
+  "fps": 12,
+  "tierFim": {
+   "tier": 5,
+   "ao": false,
+   "shadows": false,
+   "pr": 1,
+   "aniso": 4,
+   "dpr": 2.75,
+   "mobile": true,
+   "reduce": false
+  },
+  "inicio": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0.0022,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "voltou": {
+   "modo": "capa",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -6,
+    4,
+    -5.4
+   ],
+   "fov": 66,
+   "nome": "Espera",
+   "porta": {
+    "x": 234.39000849516606,
+    "y": 632.7361343559587,
+    "visivel": true
+   },
+   "anim": false,
+   "scrollY": 0
+  },
+  "errs": []
+ },
+ "celrm": {
+  "carga_ms": 323,
+  "falha": null,
+  "tier": {
+   "tier": 1,
+   "ao": false,
+   "shadows": true,
+   "pr": 1.75,
+   "aniso": 4,
+   "dpr": 2.625,
+   "mobile": true,
+   "reduce": true
+  },
+  "porta": {
+   "x": 246.73955084967918,
+   "y": 680.3214605589919,
+   "visivel": true
+  },
+  "meio": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "chegada": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente1": {
+   "modo": "dentro",
+   "progAlvo": 0.1279,
+   "progVis": 0.1279,
+   "cam": [
+    15.085,
+    3.13,
+    -4.694
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "frente2": {
+   "modo": "dentro",
+   "progAlvo": 0.2557,
+   "progVis": 0.2557,
+   "cam": [
+    16,
+    3.13,
+    -5.6
+   ],
+   "fov": 90,
+   "nome": "Recepção",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "tras": {
+   "modo": "dentro",
+   "progAlvo": 0.1497,
+   "progVis": 0.1497,
+   "cam": [
+    15.563,
+    3.13,
+    -5.128
+   ],
+   "fov": 90,
+   "nome": "",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "repousos": [
+   {
+    "q": 0.29,
+    "nome": "Recepção",
+    "cam": [
+     16,
+     3.13,
+     -5.6
+    ]
+   },
+   {
+    "q": 0.62,
+    "nome": "Espera",
+    "cam": [
+     19.9,
+     3.13,
+     -6.15
+    ]
+   },
+   {
+    "q": 0.98,
+    "nome": "Consultório",
+    "cam": [
+     30.4,
+     3.13,
+     -4.85
+    ]
+   }
+  ],
+  "fps": 10,
+  "tierFim": {
+   "tier": 5,
+   "ao": false,
+   "shadows": false,
+   "pr": 1,
+   "aniso": 4,
+   "dpr": 2.625,
+   "mobile": true,
+   "reduce": true
+  },
+  "inicio": {
+   "modo": "dentro",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    12.9,
+    3.13,
+    -4.59
+   ],
+   "fov": 90,
+   "nome": "Entrada",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false
+  },
+  "voltou": {
+   "modo": "capa",
+   "progAlvo": 0,
+   "progVis": 0,
+   "cam": [
+    -6,
+    4,
+    -5.4
+   ],
+   "fov": 66,
+   "nome": "Espera",
+   "porta": {
+    "x": 246.73955084967918,
+    "y": 680.3214605589919,
+    "visivel": true
+   },
+   "anim": false,
+   "scrollY": 0
+  },
+  "errs": []
+ },
+ "semgl": {
+  "carga_ms": 101,
+  "falha": "Este navegador não abriu o WebGL (modo 3D interativo). | Error creating WebGL context.",
+  "aviso": "O modo 3D interativo não abriu neste navegador\n\nEste navegador não abriu o WebGL (modo 3D interativo).\n\nTente abrir o link no Chrome (Android) ou Safari atualizado. Enquanto isso, a planta está dispon",
+  "errs": [
+   "console THREE.WebGLRenderer: Error creating WebGL context.",
+   "console Este navegador não abriu o WebGL (modo 3D interativo). Error: Error creating WebGL context.\n    at new ks (http://127.0.0.1:8811/app.js?v=202612032132:3682:12475)\n    at http://127.0.0.1:8811/app.js?v=202612032132:4142:21944\n    at http://127.0.0.1:8811/app.js?v=202612032132:1:129\n    at http://127.0.0.1:8811/app.js?v=202612032132:4142:34189\n    at http://127.0.0.1:8811/app.js?v=202612032132:4142:34196",
+   "pageerror Error: Error creating WebGL context."
+  ]
+ }
+}
