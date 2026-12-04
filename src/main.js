@@ -18,7 +18,7 @@ import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const VERSAO = 'exp-clovis-v2-m4';
+const VERSAO = 'exp-clovis-v2-m4b';
 const MARCO = 3;
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
 const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
@@ -381,8 +381,8 @@ const NOS = {
       de: [[20.6, -14.4], [20.75, -13.65], [21.6, -13.1], [23.6, -12.95], [24.3, -12.3], [24.3, -11.3]] },
     { id: 'procedimentos', nome: 'Sala de procedimentos', rotulo: 'SALA DE PROCEDIMENTOS', frase: 'Maca sob foco cirúrgico, bancada com pia em quartzo, carrinho de apoio e mocho.', pos: [27.2, -11.4], yaw: yawPara(27.2, -11.4, 26.2, -9.6), pitch: -0.14,
       de: [[24.3, -11.3], [24.35, -12.3], [25.0, -12.95], [26.6, -12.95], [27.2, -12.3], [27.2, -11.4]] },
-    { id: 'escada-elevador', nome: 'Escada e elevador', rotulo: 'RECEPÇÃO / ESPERA', frase: 'Degraus em carvalho com espelhos brancos, corrimão de madeira, guarda-corpo de vidro e portas de inox escovado.', pos: [21.5, -5.0], yaw: yawPara(21.5, -5.0, 20.6, -2.6), pitch: 0.02,
-      de: [[27.2, -11.4], [27.3, -12.3], [28.2, -12.8], [28.9, -11.4], [28.85, -6.9], [28.3, -5.95], [26.8, -5.75], [22.6, -5.35], [21.5, -5.0]] }
+    { id: 'escada-elevador', nome: 'Escada e elevador', rotulo: 'RECEPÇÃO / ESPERA', frase: 'Degraus em carvalho com espelhos brancos, corrimão de madeira, guarda-corpo de vidro e portas de inox escovado.', pos: [21.0, -6.5], yaw: yawPara(21.0, -6.5, 20.3, -3.2), pitch: 0.03,
+      de: [[27.2, -11.4], [27.3, -12.3], [28.2, -12.8], [28.9, -11.4], [28.85, -6.9], [28.3, -5.95], [26.8, -5.75], [22.6, -5.35], [21.5, -5.6], [21.0, -6.5]] }
   ],
   // 2º pavimento: ambientes reais da planta (ambientes-brutos.json / locais.json); trechos validados com a mobília do int-pav2 (488 passos, 0 colisões)
   pav2: [
