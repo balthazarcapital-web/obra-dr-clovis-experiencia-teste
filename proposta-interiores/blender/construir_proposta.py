@@ -605,7 +605,7 @@ if LITE:
         if im.size[0] == 0: continue
         big = any(k in (im.filepath or im.name) for k in ('porcelanato', 'piso_carvalho'))
         lim = 1024 if big else 512
-        if 'quadro' in (im.filepath or im.name): lim = 512
+        if 'quadro' in (im.filepath or im.name): lim = 1024
         if max(im.size) > lim:
             f = lim / max(im.size)
             im.scale(max(4, int(im.size[0]*f)), max(4, int(im.size[1]*f)))
