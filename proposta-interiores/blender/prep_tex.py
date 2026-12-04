@@ -68,7 +68,7 @@ Image.fromarray(np.clip(a,0,255).astype(np.uint8)).save(OUT+'tapete_diff.jpg',qu
 
 # ---- porcelanato polido 120x120 (textura cobre 2,4 m = 2x2 placas)
 N=2048
-base=hexrgb('#e7e2d9')
+base=hexrgb('#dcd5ca')
 v=blur_noise(60); v2=blur_noise(8)
 veins=np.exp(-np.abs(np.sin(v*2.2+v2*0.5))*22)    # veios finos
 a=base[None,None,:]*(1-0.008*blur_noise(120)[...,None]) - 22*veins[...,None]*np.array([1,1,1.04])

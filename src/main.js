@@ -7,9 +7,16 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import ACAB from '../dados/paredes.json';
+import INT from '../dados/interiores-layout.json';
 
-const VERSAO = 'exp-clovis-m1';
+const MARCO = 1;   // interiores publicados por marco: 1 recepção · 2 + espera · 3 + consultório
+const VERSAO = 'exp-clovis-interiores-m' + MARCO;
+// ambientes mobiliados (proposta de interiores) e as áreas a4 que eles substituem
+const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
+const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
+const A4_OCULTAR = new Set(AMBIENTES.flatMap(a => A4_SUBST[a]));
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const IS_TOUCH = ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
@@ -94,6 +101,8 @@ function setupComposer() {
     gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.0, samples: 12 });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     composer.addPass(gtao);
+    // brilho bem sutil só nas luminárias (limiar alto), sem névoa nem vinheta
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.16, 0.35, 0.92));
     composer.addPass(new OutputPass());
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(innerWidth, innerHeight);
@@ -142,7 +151,7 @@ function matParede(hex) {
 function buildAcabamentos() {
   const g = new THREE.Group(); g.name = 'acabamentos-a4';
   for (const f of ACAB.floors) {
-    if (f.floor !== 'terreo') continue;
+    if (f.floor !== 'terreo' || A4_OCULTAR.has(f.name)) continue;
     const w = f.x1 - f.x0, d = f.z1 - f.z0;
     const geo = new THREE.PlaneGeometry(w, d);
     const tile = f.mat === 'vinyl' ? 1.8 : (f.mat === 'ceramic' ? 1.4 : 2.2);
@@ -154,7 +163,7 @@ function buildAcabamentos() {
     g.add(m);
   }
   for (const p of ACAB.walls) {
-    if (p.floor !== 'terreo') continue;
+    if (p.floor !== 'terreo' || A4_OCULTAR.has(p.room)) continue;
     const m = new THREE.Mesh(new THREE.BoxGeometry(p.sx, p.sy, p.sz), matParede(p.color));
     m.position.set(p.x, Y.terreo + p.y0 + p.sy / 2, -p.z);
     m.receiveShadow = true;
@@ -222,11 +231,14 @@ function dirDe(theta) { return new THREE.Vector3(Math.cos(theta), 0, Math.sin(th
 
 // ---------- percurso (validado com a colisão do passeio: ferramentas/planejar-percurso.mjs) ----------
 // θ: 0 = leste (+x), −π/2 = norte (−z, planta para cima), +π/2 = sul.
-const TRECHOS = [
-  { nome: 'Recepção', sub: 'Recepção e espera · térreo', pts: [[12.9, -4.59], [14.2, -4.59], [15.0, -4.65], [16.0, -5.6]], rest: -0.35 },
-  { nome: 'Espera', sub: 'Espera · térreo', pts: [[16.0, -5.6], [17.9, -5.95], [19.9, -6.15]], rest: 0.0 },
-  { nome: 'Consultório', sub: 'Consultório indiferenciado 05 · térreo', pts: [[19.9, -6.15], [25.2, -5.5], [30.4, -4.85]], rest: 0.2 }
-];
+// curvas dos interiores validadas também contra os móveis (proposta-interiores/ferramentas/planejar-percurso-interiores.mjs)
+const T_REC = { nome: 'Recepção', sub: 'Balcão ripado em carvalho · pendentes quentes · térreo', pts: [[12.9, -4.59], [14.2, -4.59], [15.0, -4.7], [15.4, -4.9]], rest: -0.62 };
+const T_ESP = { nome: 'Espera', sub: 'Sofá, poltronas de couro e tapete · térreo', pts: [[15.4, -4.9], [15.6, -4.5], [15.7, -4.1]], rest: 0.95 };
+const T_C01 = { nome: 'Consultório', sub: 'Consultório indiferenciado 01 · térreo', pts: [[15.7, -4.1], [17.0, -4.5], [22.0, -5.4], [26.8, -5.75], [28.3, -5.95], [28.85, -6.9], [28.9, -11.4], [28.2, -12.8], [26.0, -13.1], [21.6, -13.2], [20.75, -13.65], [20.6, -14.4]], rest: -2.2 };
+// trechos antigos (a4) usados até o marco do ambiente correspondente
+const T_ESP_A4 = { nome: 'Espera', sub: 'Espera · térreo', pts: [[15.4, -4.9], [16.0, -5.6], [17.9, -5.95], [19.9, -6.15]], rest: 0.0 };
+const T_C05_A4 = { nome: 'Consultório', sub: 'Consultório indiferenciado 05 · térreo', pts: [[19.9, -6.15], [25.2, -5.5], [30.4, -4.85]], rest: 0.2 };
+const TRECHOS = MARCO >= 3 ? [T_REC, T_ESP, T_C01] : MARCO === 2 ? [T_REC, T_ESP, Object.assign({}, T_C05_A4, { pts: [[15.7, -4.1], [17.0, -4.5], [22.0, -5.4], [25.2, -5.5], [30.4, -4.85]] })] : [T_REC, T_ESP_A4, T_C05_A4];
 const ENTRADA_THETA = 0;
 for (const t of TRECHOS) {
   t.curve = new THREE.CatmullRomCurve3(t.pts.map(p => new THREE.Vector3(p[0], YOLHO, p[1])), false, 'centripetal');
@@ -366,6 +378,56 @@ function loadModel() {
   });
 }
 
+// ---------- interiores (móveis, pisos, pinturas, forro e luzes quentes da proposta) ----------
+const intGrupo = new THREE.Group(); intGrupo.name = 'interiores';
+const intLuzes = new THREE.Group(); intLuzes.name = 'interiores-luzes';
+let intInfo = null;
+function loadInteriores() {
+  return new Promise((res) => {
+    new GLTFLoader().load('modelo/interiores.glb?v=' + VERSAO, (gltf) => {
+      const root = gltf.scene;
+      for (const n of [...root.children]) {
+        const u = n.userData || {};
+        if (u.room !== 'terreo' && !AMBIENTES.includes(u.room)) root.remove(n);
+      }
+      let pecas = 0;
+      root.traverse(o => {
+        if (o.userData && o.userData.kind && o.name.startsWith('prop__')) pecas++;
+        if (!o.isMesh) return;
+        let col = 0, p = o;
+        while (p) { if (p.userData && p.userData.collide !== undefined) { col = p.userData.collide; break; } p = p.parent; }
+        o.castShadow = !!col; o.receiveShadow = true;
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of ms) {
+          if (m.map) m.map.anisotropy = ANISO;
+          m.envMapIntensity = /porcelanato|quartzo|latao|aluminio|metal|tela|laca/.test(m.name || '') ? 0.9 : 0.45;
+          if (/forro/.test(m.name || '')) { m.envMapIntensity = 0.12; m.emissive = new THREE.Color(0x6a6156); }   // forro de gesso: sem reflexo azul do céu
+        }
+      });
+      intGrupo.add(root);
+      let luzes = 0;
+      for (const L of INT.lights) {
+        if (!AMBIENTES.includes(L.room)) continue;
+        if (IS_MOBILE && L.type === 'spot' && L.k !== 'destaque') continue;   // celular: só pendentes e destaques
+        const col = new THREE.Color(L.color);
+        let light;
+        if (L.type === 'spot') {
+          light = new THREE.SpotLight(col, L.intensity, L.distance, L.angle, L.penumbra, 2);
+          light.target.position.set(L.tx, L.ty, -L.tz);
+          intLuzes.add(light.target);
+        } else light = new THREE.PointLight(col, L.intensity, L.distance, 2);
+        light.position.set(L.x, L.y, -L.z);
+        light.castShadow = false;
+        intLuzes.add(light); luzes++;
+      }
+      scene.add(intGrupo, intLuzes);
+      renderer.shadowMap.needsUpdate = true;
+      intInfo = { ambientes: AMBIENTES, pecas, luzes };
+      res(true);
+    }, undefined, (e) => { console.warn('Interiores não carregados', e); intInfo = { erro: String(e && e.message || e) }; res(false); });
+  });
+}
+
 // ---------- loop ----------
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -404,7 +466,7 @@ function frame(ts) {
   } else if (modo === 'capa') {
     posHotspot();
   }
-  fill.intensity = camera.position.x > PORTA.x ? Math.min(1.1, (camera.position.x - PORTA.x) * 2) : 0;
+  fill.intensity = camera.position.x > PORTA.x ? Math.min(0.75, (camera.position.x - PORTA.x) * 2) : 0;
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
 
@@ -417,12 +479,13 @@ window.__qaInterior = (q) => { const p = poseInterior(q); return { pos: p.pos.to
 window.__qaEntrar = () => entrar();
 window.__qaTitulo = (o) => { posTitulo(o); return true; };
 window.__qaVoltar = () => voltar();
+window.__qaInteriores = () => intInfo;
 window.__qaTrechos = () => TRECHOS.map(t => ({ nome: t.nome, rest: t.rest, pts: t.pts }));
 
 // ---------- início ----------
 (async () => {
   try {
-    await Promise.all([loadSky(), loadModel()]);
+    await Promise.all([loadSky(), loadModel(), loadInteriores()]);
     buildAcabamentos();
   } catch (e) {
     falha('Não foi possível carregar o modelo 3D. ' + (e && e.message ? e.message : ''), e);
