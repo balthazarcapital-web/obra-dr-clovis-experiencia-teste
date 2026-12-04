@@ -10,9 +10,15 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import ACAB from '../dados/paredes.json';
 import INT from '../dados/interiores-layout.json';
+import AMB from '../dados/ambientes-brutos.json';
+import LOCAIS from '../dados/locais.json';   // locais reais (mesmo GLB do site "Locais da obra"); y = piso do pavimento
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const MARCO = 3;   // interiores publicados por marco: 1 recepção · 2 + espera · 3 + consultório
-const VERSAO = 'exp-clovis-interiores-m' + MARCO;
+const MARCO = 3;
+const FASE = 'a';   // fase 2: a = modo livre · b = interiores em todos os pavimentos · c = tour pela obra toda   // interiores publicados por marco: 1 recepção · 2 + espera · 3 + consultório
+const VERSAO = 'exp-clovis-f2' + FASE;
 // ambientes mobiliados (proposta de interiores) e as áreas a4 que eles substituem
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
 const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
@@ -304,13 +310,14 @@ function entrar() {
   anim = { t0: performance.now(), dur: 1200, a: { pos: camera.position.clone(), tgt: c.tgt.clone(), fov: camera.fov }, b: fim, fim: () => { setModo('dentro'); lerScroll(); } };
 }
 function voltar() {
-  if (modo !== 'dentro') return;
+  if (modo !== 'dentro' && modo !== 'livre') return;
+  const deLivre = modo === 'livre';
   const c = poseCapa();
   setModo('voltando');
-  const atual = poseInterior(progVis);
+  const atual = deLivre ? { pos: camera.position.clone(), th: 0 } : poseInterior(progVis);
   const a = { pos: camera.position.clone(), tgt: interiorTarget(atual).clone(), fov: camera.fov };
-  const terminar = () => { window.scrollTo(0, 0); progAlvo = progVis = 0; hudNome.textContent = ''; hudSub.textContent = ''; body.classList.remove('repouso'); barra.style.transform = 'scaleX(0)'; setModo('capa'); };
-  if (REDUCE() || atual.pos.x > 15.5) {
+  const terminar = () => { $('btnModo').textContent = 'Explorar livre'; window.scrollTo(0, 0); progAlvo = progVis = 0; hudNome.textContent = ''; hudSub.textContent = ''; body.classList.remove('repouso'); barra.style.transform = 'scaleX(0)'; setModo('capa'); };
+  if (REDUCE() || deLivre || atual.pos.x > 15.5) {
     // de dentro do prédio a volta é por fusão (~400 ms) para não atravessar paredes
     fadeTo(true, 200);
     setTimeout(() => { setCam(c.pos, c.tgt, c.fov); terminar(); fadeTo(false, 200); }, 210);
@@ -367,6 +374,7 @@ function loadModel() {
         o.receiveShadow = true;
       });
       scene.add(root);
+      modeloRaiz = root;
       res(gltf);
     }, (ev) => {
       if (ev.total) {
@@ -382,6 +390,9 @@ function loadModel() {
 const intGrupo = new THREE.Group(); intGrupo.name = 'interiores';
 const intLuzes = new THREE.Group(); intLuzes.name = 'interiores-luzes';
 let intInfo = null;
+let modeloRaiz = null;
+const intRaizes = [];
+function atualizaInteriores() { /* fase b: carga sob demanda por pavimento */ }
 function loadInteriores() {
   return new Promise((res) => {
     new GLTFLoader().load('modelo/interiores.glb?v=' + VERSAO, (gltf) => {
@@ -391,12 +402,13 @@ function loadInteriores() {
         if (u.room !== 'terreo' && !AMBIENTES.includes(u.room)) root.remove(n);
       }
       let pecas = 0;
+      intRaizes.push(root);
       root.traverse(o => {
         if (o.userData && o.userData.kind && o.name.startsWith('prop__')) pecas++;
         if (!o.isMesh) return;
         let col = 0, p = o;
         while (p) { if (p.userData && p.userData.collide !== undefined) { col = p.userData.collide; break; } p = p.parent; }
-        o.castShadow = !!col; o.receiveShadow = true;
+        o.castShadow = !!col; o.receiveShadow = true; o.userData.colide = !!col;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of ms) {
           if (m.map) m.map.anisotropy = ANISO;
@@ -427,6 +439,197 @@ function loadInteriores() {
     }, undefined, (e) => { console.warn('Interiores não carregados', e); intInfo = { erro: String(e && e.message || e) }; res(false); });
   });
 }
+
+// ---------- MODO LIVRE (andar com WASD/setas ou joystick; olhar arrastando; colisão do passeio: raios a 3 alturas, raio 0,30 m, piso abaixo) ----------
+// Circulação vertical verificada no GLB (proposta-interiores/ferramentas/perfil-vertical.mjs):
+//  · rampa interna SS2↔SS1: percorrível (superfície contínua de −3,64 a −1,64 e vão aberto na laje do SS1) → anda-se por ela;
+//  · escada e elevador: a laje do pavimento de cima é contínua sobre a escada e o elevador é um volume fechado → não dá para subir andando;
+//    a troca térreo/2º pav./SS1 é feita pelo seletor de pavimento (fusão curta) no hall da escada e do elevador.
+const PAVS = {
+  ss2: { nome: 'Subsolo 2', y: -3.72 }, ss1: { nome: 'Subsolo 1', y: -1.12 },
+  terreo: { nome: 'Térreo', y: 1.48 }, pav2: { nome: '2º pavimento', y: 5.16 }
+};
+const PAV_ORDEM = ['ss2', 'ss1', 'terreo', 'pav2'];
+const SPAWN_ID = { ss2: 'garagem-ss2', ss1: 'garagem-ss1', terreo: 'recepcao', pav2: 'hall-pav2' };
+const RAIO = 0.30;
+const livre = { yaw: 0, pitch: 0, pes: Y.terreo, andar: 'terreo', vel: 0 };
+let colMeshes = null, colPronto = false;
+const rayL = new THREE.Raycaster();
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3();
+function visivelCadeia(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+function montarColisao() {
+  const out = [];
+  const add = (o) => {
+    if (!o.isMesh || !visivelCadeia(o)) return;
+    const g = o.geometry; if (!g.boundsTree) g.computeBoundsTree();
+    out.push(o);
+  };
+  if (modeloRaiz) modeloRaiz.traverse(o => { if (o.isMesh && !(o.userData && o.userData.kind === 'label')) add(o); });
+  for (const r of intRaizes) r.traverse(o => { if (o.isMesh && o.userData.colide) add(o); });
+  colMeshes = out; colPronto = true;
+  return out.length;
+}
+function andarDe(pes) { let best = 'terreo', d = 1e9; for (const k of PAV_ORDEM) { const dd = Math.abs(PAVS[k].y - pes); if (dd < d) { d = dd; best = k; } } return best; }
+function bloqueadoL(ox, pes, oz, dx, dz, dist) {
+  if (dist < 1e-6) return false;
+  _d.set(dx, 0, dz).normalize(); rayL.near = 0.02; rayL.far = dist + RAIO;
+  for (const hy of [pes + 0.30, pes + 0.90, pes + 1.50]) {
+    rayL.set(_o.set(ox, hy, oz), _d);
+    const hits = rayL.intersectObjects(colMeshes, false);
+    for (const h of hits) {
+      if (h.face) { _n.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(_n.y) > 0.55) continue; }
+      if (h.distance < dist + RAIO) return true;
+    }
+  }
+  return false;
+}
+function pisoEm(x, z, pes) {
+  rayL.near = 0; rayL.far = 1.2; rayL.set(_o.set(x, pes + 0.45, z), _d.set(0, -1, 0));
+  const hits = rayL.intersectObjects(colMeshes, false);
+  for (const h of hits) {
+    if (h.face) { _n.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(_n.y) < 0.5) continue; }
+    return h.point.y;
+  }
+  return null;
+}
+const teclas = new Set();
+const joyL = { fwd: 0, strafe: 0 };
+addEventListener('keydown', (e) => { if (modo !== 'livre') return; if (/^(KeyW|KeyA|KeyS|KeyD|Arrow(Up|Down|Left|Right)|ShiftLeft|ShiftRight)$/.test(e.code)) { teclas.add(e.code); e.preventDefault(); } });
+addEventListener('keyup', (e) => teclas.delete(e.code));
+addEventListener('blur', () => teclas.clear());
+let __qaColisoes = 0;
+function moverLivre(dt) {
+  let f = joyL.fwd, s = joyL.strafe;
+  if (teclas.has('KeyW') || teclas.has('ArrowUp')) f += 1;
+  if (teclas.has('KeyS') || teclas.has('ArrowDown')) f -= 1;
+  if (teclas.has('KeyD') || teclas.has('ArrowRight')) s += 1;
+  if (teclas.has('KeyA') || teclas.has('ArrowLeft')) s -= 1;
+  const corre = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
+  const mag = Math.hypot(f, s);
+  if (mag > 1) { f /= mag; s /= mag; }
+  if ((f || s) && colPronto) {
+    const v = (corre ? 3.2 : 1.6) * Math.min(dt, 0.05);
+    const fx = -Math.sin(livre.yaw), fz = -Math.cos(livre.yaw);   // yaw 0 = norte (−z)
+    const rx = Math.cos(livre.yaw), rz = -Math.sin(livre.yaw);
+    const dx = (fx * f + rx * s) * v, dz = (fz * f + rz * s) * v;
+    const p = camera.position;
+    const tenta = (mx, mz) => {
+      const d = Math.hypot(mx, mz); if (d < 1e-6) return false;
+      if (bloqueadoL(p.x, livre.pes, p.z, mx, mz, d)) return false;
+      const h = pisoEm(p.x + mx, p.z + mz, livre.pes);
+      if (h === null || h - livre.pes > 0.42 || livre.pes - h > 0.6) return false;
+      p.x += mx; p.z += mz; livre.pes = h; return true;
+    };
+    if (!tenta(dx, dz)) { __qaColisoes++; if (!tenta(dx, 0)) tenta(0, dz); }
+  }
+  const a = andarDe(livre.pes);
+  if (a !== livre.andar) { livre.andar = a; marcarPav(); atualizaInteriores(); }
+  aplicaOlharL();
+}
+function aplicaOlharL() {
+  camera.position.y = livre.pes + EYE;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(livre.pitch, livre.yaw, 0);
+}
+// olhar: arrastar (mouse ou dedo fora do joystick)
+let arraste = null;
+canvas.addEventListener('pointerdown', (e) => { if (modo !== 'livre') return; arraste = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+canvas.addEventListener('pointermove', (e) => {
+  if (modo !== 'livre' || !arraste || arraste.id !== e.pointerId) return;
+  const k = e.pointerType === 'touch' ? 0.0045 : 0.0032;
+  livre.yaw -= (e.clientX - arraste.x) * k; livre.pitch = Math.max(-1.1, Math.min(1.1, livre.pitch - (e.clientY - arraste.y) * k));
+  arraste.x = e.clientX; arraste.y = e.clientY;
+});
+const fimArraste = (e) => { if (arraste && arraste.id === e.pointerId) arraste = null; };
+canvas.addEventListener('pointerup', fimArraste); canvas.addEventListener('pointercancel', fimArraste);
+// joystick (mesma lógica do passeio-interno, branch fix/passeio-mobile ed467c0)
+(() => {
+  const base = $('joyBase'), knob = $('joyKnob'); let pid = null;
+  const apply = (cx, cy) => {
+    const r = base.getBoundingClientRect(), maxR = r.width / 2;
+    let dx = cx - (r.left + maxR), dy = cy - (r.top + maxR); const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx *= maxR / d; dy *= maxR / d; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joyL.strafe = dx / maxR; joyL.fwd = -dy / maxR;
+    if (Math.abs(joyL.fwd) < 0.12) joyL.fwd = 0; if (Math.abs(joyL.strafe) < 0.12) joyL.strafe = 0;
+  };
+  const end = () => { pid = null; joyL.fwd = joyL.strafe = 0; knob.style.transform = 'translate(-50%, -50%)'; };
+  base.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); pid = ev.pointerId; try { base.setPointerCapture(pid); } catch (_) {} apply(ev.clientX, ev.clientY); });
+  base.addEventListener('pointermove', (ev) => { if (pid !== ev.pointerId) return; ev.preventDefault(); apply(ev.clientX, ev.clientY); });
+  base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+})();
+if (IS_TOUCH) body.classList.add('toque');
+// locais reais (lista de ambientes e pontos de teleporte; coordenadas conferidas com os pisos do GLB)
+const selLocais = $('locais');
+function preencheLocais() {
+  selLocais.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Ir para…'; selLocais.appendChild(o0);
+  for (const p of LOCAIS.places) {
+    if (p.floor !== livre.andar || p.mode === 'outside' && livre.andar !== 'terreo') continue;
+    const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; selLocais.appendChild(o);
+  }
+}
+selLocais.addEventListener('change', () => { const p = LOCAIS.places.find(q => q.id === selLocais.value); if (p) irPara(p); selLocais.value = ''; selLocais.blur(); });
+function marcarPav() {
+  document.querySelectorAll('#livre [data-pav]').forEach(b => b.classList.toggle('on', b.dataset.pav === livre.andar));
+  preencheLocais();
+}
+document.querySelectorAll('#livre [data-pav]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); const p = LOCAIS.places.find(q => q.id === SPAWN_ID[b.dataset.pav]); if (p) irPara(p); b.blur(); }));
+function irPara(p, rapido) {
+  const exec = () => {
+    camera.position.set(p.x, p.y + EYE, p.z);
+    livre.pes = p.y; livre.andar = p.floor;
+    livre.yaw = Math.atan2(-(p.look[0] - p.x), -(p.look[1] - p.z)); livre.pitch = p.pitch || 0;
+    marcarPav(); atualizaInteriores(); aplicaOlharL(); nomeLivre(true);
+  };
+  if (rapido || REDUCE()) { exec(); return; }
+  fadeTo(true, 200); setTimeout(() => { exec(); fadeTo(false, 200); }, 210);
+}
+function nomeLivre(forca) {
+  const x = camera.position.x, z = -camera.position.z;
+  let nome = PAVS[livre.andar].nome, sub = 'Modo livre';
+  const rs = (AMB.rooms[livre.andar] || []).filter(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1).sort((a, b) => a.area - b.area);
+  if (rs.length) {
+    nome = rs[0].name;
+    if (/^(ESPERA SUL|ESPERA NORTE|RECEPÇÃO \/ ESPERA)$/.test(nome)) nome = z < 4.16 ? 'ESPERA' : (x < 19.7 ? 'RECEPÇÃO' : 'ESPERA');
+    sub = PAVS[livre.andar].nome + ' · modo livre';
+  }
+  else if (livre.andar === 'ss1' || livre.andar === 'ss2') sub = 'Garagem · modo livre';
+  if (forca || hudNome.textContent !== nome) { hudNome.textContent = nome; hudSub.textContent = sub; }
+}
+function entrarLivre() {
+  if (modo !== 'dentro') return;
+  if (!colPronto) montarColisao();
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  livre.yaw = Math.atan2(-dir.x, -dir.z); livre.pitch = 0;
+  livre.pes = camera.position.y - EYE; livre.andar = andarDe(livre.pes);
+  setModo('livre'); body.classList.add('repouso');
+  $('btnModo').textContent = 'Voltar ao tour';
+  marcarPav(); aplicaOlharL(); nomeLivre(true);
+}
+function sairLivre() {
+  if (modo !== 'livre') return;
+  fadeTo(true, 200);
+  setTimeout(() => {
+    setModo('dentro'); $('btnModo').textContent = 'Explorar livre';
+    teclas.clear(); joyL.fwd = joyL.strafe = 0;
+    window.scrollTo(0, progVis * scrollMax()); progAlvo = progVis;
+    atualizaInteriores();
+    const p = poseInterior(progVis); setCam(p.pos, interiorTarget(p), fovInterior());
+    hudNome.textContent = p.nome; hudSub.textContent = p.sub;
+    fadeTo(false, 200);
+  }, 210);
+}
+$('btnModo').addEventListener('click', (e) => { e.preventDefault(); if (modo === 'livre') sairLivre(); else entrarLivre(); e.currentTarget.blur(); });
+window.__qaLivre = () => ({ modo, andar: livre.andar, pes: +livre.pes.toFixed(3), pos: camera.position.toArray().map(v => +v.toFixed(3)), yaw: +livre.yaw.toFixed(3), colisoes: __qaColisoes, malhasColisao: colMeshes ? colMeshes.length : 0, nome: hudNome.textContent });
+window.__qaEntrarLivre = () => { entrarLivre(); return window.__qaLivre(); };
+window.__qaSairLivre = () => sairLivre();
+window.__qaIrPara = (id) => { const p = LOCAIS.places.find(q => q.id === id); if (p) irPara(p, true); return window.__qaLivre(); };
+window.__qaTeleporte = (x, pes, z) => { camera.position.set(x, pes + EYE, z); livre.pes = pes; livre.andar = andarDe(pes); aplicaOlharL(); return window.__qaLivre(); };
+window.__qaPassos = (n, fwd, strafe) => { const f0 = joyL.fwd, s0 = joyL.strafe; joyL.fwd = fwd; joyL.strafe = strafe || 0; for (let i = 0; i < n; i++) moverLivre(1 / 30); joyL.fwd = f0; joyL.strafe = s0; nomeLivre(); return window.__qaLivre(); };
+window.__qaJoy = (fwd, strafe) => { joyL.fwd = fwd || 0; joyL.strafe = strafe || 0; return true; };
+window.__qaYaw = (y) => { livre.yaw = y; return true; };
+
 
 // ---------- loop ----------
 function resize() {
@@ -463,10 +666,12 @@ function frame(ts) {
     barra.style.transform = `scaleX(${progVis.toFixed(4)})`;
     if (hudNome.textContent !== p.nome) { hudNome.textContent = p.nome; hudSub.textContent = p.sub; }
     body.classList.toggle('repouso', !!p.nome);
+  } else if (modo === 'livre') {
+    moverLivre(dt); nomeLivre();
   } else if (modo === 'capa') {
     posHotspot();
   }
-  fill.intensity = camera.position.x > PORTA.x ? Math.min(0.75, (camera.position.x - PORTA.x) * 2) : 0;
+  fill.intensity = modo === 'livre' ? 0.75 : (camera.position.x > PORTA.x ? Math.min(0.75, (camera.position.x - PORTA.x) * 2) : 0);
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
 

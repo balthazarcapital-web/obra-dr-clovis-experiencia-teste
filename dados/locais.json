@@ -1,0 +1,686 @@
+{
+  "groups": [
+    "Área externa",
+    "Térreo",
+    "Segundo pavimento",
+    "Garagem · Subsolo 1",
+    "Garagem · Subsolo 2"
+  ],
+  "places": [
+    {
+      "id": "fachada-rua",
+      "name": "Calçada e fachada",
+      "group": 0,
+      "floor": "terreo",
+      "x": -20.5,
+      "z": -2.5,
+      "y": 0.25,
+      "look": [
+        15,
+        -5.1
+      ],
+      "mode": "outside"
+    },
+    {
+      "id": "acesso-pedestres",
+      "name": "Acesso de pedestres",
+      "group": 0,
+      "floor": "terreo",
+      "x": 11.25,
+      "z": -4.585,
+      "y": 1.48,
+      "look": [
+        14.45,
+        -4.585
+      ],
+      "mode": "outside"
+    },
+    {
+      "id": "patio",
+      "name": "Pátio externo",
+      "group": 0,
+      "floor": "terreo",
+      "x": 10.35,
+      "z": -3.55,
+      "y": 1.48,
+      "look": [
+        14.45,
+        -4.59
+      ],
+      "mode": "outside"
+    },
+    {
+      "id": "estacionamento",
+      "name": "Estacionamento descoberto",
+      "group": 0,
+      "floor": "terreo",
+      "x": 12.4,
+      "z": -12.4,
+      "y": 1.48,
+      "look": [
+        7.1,
+        -14.0
+      ],
+      "mode": "outside"
+    },
+    {
+      "id": "rampa-externa",
+      "name": "Rampa de acesso de veículos",
+      "group": 0,
+      "floor": "ss1",
+      "x": -8.0,
+      "z": -7.3,
+      "y": 0.25,
+      "look": [
+        3,
+        -7.3
+      ],
+      "mode": "garage"
+    },
+    {
+      "id": "recepcao",
+      "name": "Recepção",
+      "group": 1,
+      "floor": "terreo",
+      "x": 15.72,
+      "z": -4.61,
+      "y": 1.48,
+      "look": [
+        16.3,
+        -7.15
+      ],
+      "mode": "indoor",
+      "pitch": -0.12
+    },
+    {
+      "id": "sala-de-espera",
+      "name": "Sala de espera",
+      "group": 1,
+      "floor": "terreo",
+      "x": 19.3,
+      "z": -5.72,
+      "y": 1.48,
+      "look": [
+        19.58,
+        -7.53
+      ],
+      "mode": "indoor",
+      "pitch": -0.3
+    },
+    {
+      "id": "hall-vertical",
+      "name": "Hall da escada e do elevador",
+      "group": 1,
+      "floor": "terreo",
+      "x": 21.2,
+      "z": -4.66,
+      "y": 1.48,
+      "look": [
+        20.55,
+        -2.25
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "dml-porta",
+      "name": "DML · vista da porta",
+      "group": 1,
+      "floor": "terreo",
+      "x": 25.52,
+      "z": -5.38,
+      "y": 1.48,
+      "look": [
+        25.45,
+        -6.45
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-indif-01",
+      "name": "Consultório 01",
+      "group": 1,
+      "floor": "terreo",
+      "x": 18.57,
+      "z": -16.146,
+      "y": 1.48,
+      "look": [
+        19.6505,
+        -15.471499999999999
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-indif-02",
+      "name": "Consultório 02",
+      "group": 1,
+      "floor": "terreo",
+      "x": 22.082,
+      "z": -16.144,
+      "y": 1.48,
+      "look": [
+        23.158,
+        -15.468499999999999
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-indif-03",
+      "name": "Consultório 03",
+      "group": 1,
+      "floor": "terreo",
+      "x": 27.018,
+      "z": -15.131,
+      "y": 1.48,
+      "look": [
+        26.659,
+        -15.468499999999999
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-urologia-ginecologia",
+      "name": "Consultório de urologia e ginecologia",
+      "group": 1,
+      "floor": "terreo",
+      "x": 29.617,
+      "z": -15.476,
+      "y": 1.48,
+      "look": [
+        30.508,
+        -15.475999999999999
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-circulacao",
+      "name": "Circulação",
+      "group": 1,
+      "floor": "terreo",
+      "x": 27.413,
+      "z": -12.944,
+      "y": 1.48,
+      "look": [
+        27.828,
+        -12.9445
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-norte",
+      "name": "I.s. norte",
+      "group": 1,
+      "floor": "terreo",
+      "x": 31.22,
+      "z": -13.318,
+      "y": 1.48,
+      "look": [
+        31.755,
+        -12.9545
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-teste-ergometrico",
+      "name": "Teste ergométrico",
+      "group": 1,
+      "floor": "terreo",
+      "x": 19.755,
+      "z": -10.133,
+      "y": 1.48,
+      "look": [
+        18.176,
+        -10.1335
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-gr-b-resid",
+      "name": "Gr.b. resíd.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 16.613,
+      "z": -10.406,
+      "y": 1.48,
+      "look": [
+        17.048000000000002,
+        -10.193999999999999
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-gr-a-e-resid",
+      "name": "Gr.a/e resíd.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 16.61,
+      "z": -9.151,
+      "y": 1.48,
+      "look": [
+        17.046,
+        -8.8125
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-centro",
+      "name": "I.s. centro",
+      "group": 1,
+      "floor": "terreo",
+      "x": 21.31,
+      "z": -11.453,
+      "y": 1.48,
+      "look": [
+        21.794,
+        -11.649000000000001
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-vestiario",
+      "name": "Vestiário",
+      "group": 1,
+      "floor": "terreo",
+      "x": 21.676,
+      "z": -9.045,
+      "y": 1.48,
+      "look": [
+        22.325000000000003,
+        -9.0455
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-ultrassonografia",
+      "name": "Ultrassonografia",
+      "group": 1,
+      "floor": "terreo",
+      "x": 23.847,
+      "z": -9.672,
+      "y": 1.48,
+      "look": [
+        22.869999999999997,
+        -10.1065
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-sala-de-procedimentos",
+      "name": "Sala de procedimentos",
+      "group": 1,
+      "floor": "terreo",
+      "x": 26.905,
+      "z": -10.54,
+      "y": 1.48,
+      "look": [
+        26.61,
+        -10.106
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-indif-04",
+      "name": "Consultório 04",
+      "group": 1,
+      "floor": "terreo",
+      "x": 32.131,
+      "z": -10.639,
+      "y": 1.48,
+      "look": [
+        31.653,
+        -11.039000000000001
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-sala-de-utilidades",
+      "name": "Sala de utilidades",
+      "group": 1,
+      "floor": "terreo",
+      "x": 31.138,
+      "z": -6.984,
+      "y": 1.48,
+      "look": [
+        32.33,
+        -6.791
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-consult-indif-05",
+      "name": "Consultório 05",
+      "group": 1,
+      "floor": "terreo",
+      "x": 32.137,
+      "z": -3.918,
+      "y": 1.48,
+      "look": [
+        31.6785,
+        -4.5375
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-t-i",
+      "name": "T.i.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 24.008,
+      "z": -6.614,
+      "y": 1.48,
+      "look": [
+        23.674,
+        -6.9885
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-m-func",
+      "name": "I.s.m. func.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 26.303,
+      "z": -6.819,
+      "y": 1.48,
+      "look": [
+        25.976,
+        -7.003
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-f-func",
+      "name": "I.s.f. func.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 27.43,
+      "z": -6.81,
+      "y": 1.48,
+      "look": [
+        27.828,
+        -6.9955
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-espera-sul",
+      "name": "Sala de espera sul",
+      "group": 1,
+      "floor": "terreo",
+      "x": 16.146,
+      "z": -1.377,
+      "y": 1.48,
+      "look": [
+        16.146,
+        -4.103
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-p-c-d-pac",
+      "name": "I.s. p.c.d. pac.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 23.269,
+      "z": -2.213,
+      "y": 1.48,
+      "look": [
+        23.6615,
+        -3.926
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-f-pac",
+      "name": "I.s.f. pac.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 25.728,
+      "z": -2.244,
+      "y": 1.48,
+      "look": [
+        26.125,
+        -2.631
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-i-s-m-pac",
+      "name": "I.s.m. pac.",
+      "group": 1,
+      "floor": "terreo",
+      "x": 27.637,
+      "z": -2.302,
+      "y": 1.48,
+      "look": [
+        27.862499999999997,
+        -3.201
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "terreo-infusao",
+      "name": "Infusão",
+      "group": 1,
+      "floor": "terreo",
+      "x": 30.223,
+      "z": -2.214,
+      "y": 1.48,
+      "look": [
+        29.579,
+        -1.9455
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-espera",
+      "name": "Sala de espera",
+      "group": 2,
+      "floor": "pav2",
+      "x": 23.438,
+      "z": -4.427,
+      "y": 5.16,
+      "look": [
+        22.395,
+        -4.4265
+      ],
+      "mode": "indoor",
+      "pitch": -0.23
+    },
+    {
+      "id": "terraco",
+      "name": "Terraço descoberto",
+      "group": 2,
+      "floor": "pav2",
+      "x": 27.0,
+      "z": -9.5,
+      "y": 5.16,
+      "look": [
+        31.0,
+        -9.65
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "hall-pav2",
+      "name": "Hall da escada e do elevador",
+      "group": 2,
+      "floor": "pav2",
+      "x": 21.15,
+      "z": -4.32,
+      "y": 5.16,
+      "look": [
+        20.8,
+        -2.05
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-consult-pediatria-01",
+      "name": "Consultório de pediatria 01",
+      "group": 2,
+      "floor": "pav2",
+      "x": 15.594,
+      "z": -7.927,
+      "y": 5.16,
+      "look": [
+        16.375500000000002,
+        -7.927
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-consult-pediatria-02",
+      "name": "Consultório de pediatria 02",
+      "group": 2,
+      "floor": "pav2",
+      "x": 19.643,
+      "z": -7.121,
+      "y": 5.16,
+      "look": [
+        20.002000000000002,
+        -7.9254999999999995
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-consult-indif-06",
+      "name": "Consultório 06",
+      "group": 2,
+      "floor": "pav2",
+      "x": 22.786,
+      "z": -7.952,
+      "y": 5.16,
+      "look": [
+        23.5075,
+        -7.952
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-consult-pediatria-03",
+      "name": "Consultório de pediatria 03",
+      "group": 2,
+      "floor": "pav2",
+      "x": 15.492,
+      "z": -2.123,
+      "y": 5.16,
+      "look": [
+        16.1735,
+        -2.1225
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-i-s-fem-fraldario",
+      "name": "I.s. fem / fraldário",
+      "group": 2,
+      "floor": "pav2",
+      "x": 15.605,
+      "z": -5.159,
+      "y": 5.16,
+      "look": [
+        16.283,
+        -5.4245
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-i-s-masc",
+      "name": "I.s. masc.",
+      "group": 2,
+      "floor": "pav2",
+      "x": 17.008,
+      "z": -5.159,
+      "y": 5.16,
+      "look": [
+        17.622,
+        -5.4455
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "pav2-espaco-kids",
+      "name": "Espaço infantil",
+      "group": 2,
+      "floor": "pav2",
+      "x": 22.933,
+      "z": -1.773,
+      "y": 5.16,
+      "look": [
+        23.7975,
+        -3.0855
+      ],
+      "mode": "indoor"
+    },
+    {
+      "id": "garagem-ss1",
+      "name": "Estacionamento coberto",
+      "group": 3,
+      "floor": "ss1",
+      "x": 16.0,
+      "z": -8.6,
+      "y": -1.12,
+      "look": [
+        21.3,
+        -8.6
+      ],
+      "mode": "garage"
+    },
+    {
+      "id": "portao-ss1",
+      "name": "Portão da garagem",
+      "group": 3,
+      "floor": "ss1",
+      "x": 7.6,
+      "z": -7.3,
+      "y": -1.12,
+      "look": [
+        1.5,
+        -7.3
+      ],
+      "mode": "garage"
+    },
+    {
+      "id": "rampa-ss1",
+      "name": "Rampa interna · descida",
+      "group": 3,
+      "floor": "ss1",
+      "x": 27.9,
+      "z": -14.75,
+      "y": -1.12,
+      "look": [
+        20.0,
+        -14.75
+      ],
+      "mode": "garage"
+    },
+    {
+      "id": "garagem-ss2",
+      "name": "Estacionamento coberto",
+      "group": 4,
+      "floor": "ss2",
+      "x": 16.0,
+      "z": -8.6,
+      "y": -3.72,
+      "look": [
+        20.8,
+        -8.6
+      ],
+      "mode": "garage"
+    },
+    {
+      "id": "rampa-ss2",
+      "name": "Rampa interna · subida",
+      "group": 4,
+      "floor": "ss2",
+      "x": 8.6,
+      "z": -10.55,
+      "y": -3.72,
+      "look": [
+        15,
+        -14.75
+      ],
+      "mode": "garage"
+    }
+  ]
+}
