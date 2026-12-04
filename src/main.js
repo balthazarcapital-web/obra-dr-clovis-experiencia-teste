@@ -11,7 +11,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import ACAB from '../dados/paredes.json';
 import INT from '../dados/interiores-layout.json';
 
-const MARCO = 1;   // interiores publicados por marco: 1 recepção · 2 + espera · 3 + consultório
+const MARCO = 2;   // interiores publicados por marco: 1 recepção · 2 + espera · 3 + consultório
 const VERSAO = 'exp-clovis-interiores-m' + MARCO;
 // ambientes mobiliados (proposta de interiores) e as áreas a4 que eles substituem
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
@@ -233,7 +233,7 @@ function dirDe(theta) { return new THREE.Vector3(Math.cos(theta), 0, Math.sin(th
 // θ: 0 = leste (+x), −π/2 = norte (−z, planta para cima), +π/2 = sul.
 // curvas dos interiores validadas também contra os móveis (proposta-interiores/ferramentas/planejar-percurso-interiores.mjs)
 const T_REC = { nome: 'Recepção', sub: 'Balcão ripado em carvalho · pendentes quentes · térreo', pts: [[12.9, -4.59], [14.2, -4.59], [15.0, -4.7], [15.4, -4.9]], rest: -0.62 };
-const T_ESP = { nome: 'Espera', sub: 'Sofá, poltronas de couro e tapete · térreo', pts: [[15.4, -4.9], [15.6, -4.5], [15.7, -4.1]], rest: 0.95 };
+const T_ESP = { nome: 'Espera', sub: 'Sofá, poltronas de couro e tapete · térreo', pts: [[15.4, -4.9], [15.6, -4.5], [15.7, -4.1]], rest: 1.3 };
 const T_C01 = { nome: 'Consultório', sub: 'Consultório indiferenciado 01 · térreo', pts: [[15.7, -4.1], [17.0, -4.5], [22.0, -5.4], [26.8, -5.75], [28.3, -5.95], [28.85, -6.9], [28.9, -11.4], [28.2, -12.8], [26.0, -13.1], [21.6, -13.2], [20.75, -13.65], [20.6, -14.4]], rest: -2.2 };
 // trechos antigos (a4) usados até o marco do ambiente correspondente
 const T_ESP_A4 = { nome: 'Espera', sub: 'Espera · térreo', pts: [[15.4, -4.9], [16.0, -5.6], [17.9, -5.95], [19.9, -6.15]], rest: 0.0 };
