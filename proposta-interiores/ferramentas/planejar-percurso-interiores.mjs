@@ -39,7 +39,7 @@ for (const node of doc.getRoot().listNodes()) {
   }
 }
 // móveis da proposta (só peças com colisão)
-const INTF = process.env.INTGLB || (ANDAR === 'terreo' ? 'docs/modelo/interiores.glb' : null);
+const INTF = process.env.INTGLB === 'none' ? null : (process.env.INTGLB || (ANDAR === 'terreo' ? 'docs/modelo/interiores.glb' : null));
 const doc2 = INTF ? await io.read(INTF) : null;
 let nMov = 0;
 if (doc2) for (const node of doc2.getRoot().listNodes()) {
@@ -197,5 +197,45 @@ if (args.mapa2) {
       l += w ? '#' : (temPiso(x, -zp) ? '.' : ' ');
     }
     console.log(l);
+  }
+}
+// altura: grade de alturas da primeira superfície abaixo de y0 (planta), p/ medir escada e elevador
+if (args.altura) {
+  const [xa, xb, za, zb, st, y0] = args.altura;
+  let hdr = '      '; for (let x = xa; x <= xb + 1e-6; x += st) hdr += (Math.abs(x - Math.round(x)) < st / 2 ? String(((Math.round(x) % 10) + 10) % 10).padStart(5) : '     ');
+  console.log(hdr);
+  for (let zp = za; zp <= zb + 1e-6; zp += st) {
+    let l = zp.toFixed(2).padStart(6);
+    for (let x = xa; x <= xb + 1e-6; x += st) { ray.near = 0; ray.far = 12; ray.set(o.set(x, y0, -zp), d.set(0, -1, 0)); const h = ray.intersectObjects(meshes, false)[0]; l += h ? h.point.y.toFixed(2).padStart(5) : '  -- '; }
+    console.log(l);
+  }
+}
+// perfil: ao longo de z (planta) em x fixo, primeira superfície abaixo de y0 e o nome da malha
+if (args.perfil) for (const [x, za, zb, st, y0] of args.perfil) {
+  let prev = '';
+  for (let zp = za; zp <= zb + 1e-6; zp += st) { ray.near = 0; ray.far = 12; ray.set(o.set(x, y0, -zp), d.set(0, -1, 0)); const h = ray.intersectObjects(meshes, false)[0]; const sgn = h ? h.point.y.toFixed(3) + ' ' + h.object.userData.name : '--'; if (sgn !== prev) { console.log('x', x, 'z', zp.toFixed(2), sgn); prev = sgn; } }
+}
+// raio horizontal: [x, y, zplan, dx, dzplan] -> lista de acertos
+if (args.raio) for (const [x, y, zp, dx, dzp] of args.raio) { ray.near = 0; ray.far = 8; ray.set(o.set(x, y, -zp), d.set(dx, 0, -dzp).normalize()); console.log('raio', x, y, zp, dx, dzp, ray.intersectObjects(meshes, false).slice(0, 4).map(h => `${h.distance.toFixed(3)}@${h.object.userData.name}`).join(' | ')); }
+// aberturas: para cada ambiente do pavimento (ambientes-brutos.json), percorre as 4 paredes por dentro e lista vãos (porta) e vidros (janela)
+if (args.aberturas) {
+  const { readFileSync } = await import('fs');
+  const AMB = JSON.parse(readFileSync('dados/ambientes-brutos.json'));
+  const res = {};
+  for (const r of AMB.rooms[ANDAR] || []) {
+    if (args.aberturas !== true && !args.aberturas.includes(r.name)) continue;
+    const lados = { s: [], n: [], o: [], l: [] };
+    const st = 0.05, inset = 0.12;
+    const tipo = (x, zp, dx, dzp) => {
+      const hit = (y) => { ray.near = 0; ray.far = 0.45; ray.set(o.set(x, y, -zp), d.set(dx, 0, -dzp)); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.object.userData.name : null; };
+      const a = hit(YF + 1.0), b = hit(YF + 2.35);
+      if (!a) return b ? 'P' : 'A';            // porta (verga acima) ou abertura total
+      return /vidro|esq/.test(a) ? 'J' : '#';
+    };
+    for (let x = r.x0 + 0.1; x <= r.x1 - 0.1; x += st) { lados.s.push(tipo(x, r.z0 + inset, 0, -1)); lados.n.push(tipo(x, r.z1 - inset, 0, 1)); }
+    for (let z = r.z0 + 0.1; z <= r.z1 - 0.1; z += st) { lados.o.push(tipo(r.x0 + inset, z, -1, 0)); lados.l.push(tipo(r.x1 - inset, z, 1, 0)); }
+    const seg = (arr, a0) => { const out = []; let cur = null; arr.forEach((c, i) => { const p = +(a0 + 0.1 + i * st).toFixed(2); if (c !== '#') { if (cur && cur.t === c) cur.b = p; else { cur = { t: c, a: p, b: p }; out.push(cur); } } else cur = null; }); return out.filter(s => s.b - s.a >= 0.3).map(s => `${s.t}${s.a}-${s.b}`).join(' '); };
+    res[r.name] = { x: [r.x0, r.x1], z: [r.z0, r.z1], s: seg(lados.s, r.x0), n: seg(lados.n, r.x0), o: seg(lados.o, r.z0), l: seg(lados.l, r.z0) };
+    console.log(r.name.padEnd(32), `x ${r.x0.toFixed(2)}-${r.x1.toFixed(2)} z ${r.z0.toFixed(2)}-${r.z1.toFixed(2)} | S(z0): ${res[r.name].s} | N(z1): ${res[r.name].n} | O(x0): ${res[r.name].o} | L(x1): ${res[r.name].l}`);
   }
 }

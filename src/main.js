@@ -18,7 +18,7 @@ import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const VERSAO = 'exp-clovis-v2-m2';
+const VERSAO = 'exp-clovis-v2-m4';
 const MARCO = 3;
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
 const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
@@ -236,9 +236,9 @@ const intLuzes = new THREE.Group(); intLuzes.name = 'interiores-luzes';
 const intInfo = {};
 let modeloRaiz = null;
 const intRaizes = [];
-function atualizaInteriores() { usarLuzes(livre.andar); }
+function atualizaInteriores() { loadInteriores(livre.andar); usarLuzes(livre.andar); }
 // um GLB de interiores por pavimento, carregado sob demanda (cópias otimizadas: dedup + quantização, sem wasm)
-const INT_ANDAR = { terreo: { url: 'modelo/int-terreo.glb', lay: INT, filtra: true }, pav2: { url: 'modelo/int-pav2.glb', lay: INT2 } };
+const INT_ANDAR = { terreo: { url: 'modelo/int-terreo.glb', lay: INT }, pav2: { url: 'modelo/int-pav2.glb', lay: INT2 } };
 const intCarga = {};
 function loadInteriores(andar) {
   const cfg = INT_ANDAR[andar]; if (!cfg) return Promise.resolve(false);
@@ -257,7 +257,7 @@ function loadInteriores(andar) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of ms) {
           if (m.map) m.map.anisotropy = ANISO;
-          m.envMapIntensity = /porcelanato|quartzo|latao|aluminio|metal|tela|laca/.test(m.name || '') ? 0.9 : 0.45;
+          m.envMapIntensity = /porcelanato|quartzo|latao|aluminio|metal|tela|laca|inox|espelho|pedra|vidro/.test(m.name || '') ? 0.9 : 0.45;
           if (/forro/.test(m.name || '')) { m.envMapIntensity = 0.12; m.emissive = new THREE.Color(0x5e5c58); }   // forro de gesso: sem reflexo azul do céu
         }
       });
@@ -284,12 +284,15 @@ function luzesDe(andar) {
   const cfg = INT_ANDAR[andar]; if (!cfg || !intCarga[andar]) return [];
   return cfg.lay.lights.filter(L => !cfg.filtra || AMBIENTES.includes(L.room));
 }
-let luzAndar = null;
-function usarLuzes(andar) {
-  if (andar === luzAndar) return; luzAndar = andar;
+let luzAndar = null; const luzPos = new THREE.Vector3(1e5, 0, 0);
+function usarLuzes(andar, forca) {
+  if (andar === luzAndar && !forca) return; luzAndar = andar;
   const Ls = INT_ANDAR[andar] && intInfo[andar] && !intInfo[andar].erro ? luzesDe(andar) : [];
-  const ord = (L) => (L.k === 'destaque' ? 0 : 1);
-  const spots = Ls.filter(L => L.type === 'spot').sort((a, b) => ord(a) - ord(b)), pts = Ls.filter(L => L.type !== 'spot');
+  // térreo com todas as salas: o conjunto fixo de luzes vai para as fontes mais próximas da câmera (destaque ganha 2 m de vantagem)
+  const cx = camera.position.x, cz = -camera.position.z;
+  const dist = (L) => Math.hypot(L.x - cx, L.z - cz) - (L.k === 'destaque' ? 2 : 0);
+  luzPos.copy(camera.position);
+  const spots = Ls.filter(L => L.type === 'spot').sort((a, b) => dist(a) - dist(b)), pts = Ls.filter(L => L.type !== 'spot').sort((a, b) => dist(a) - dist(b));
   POOL.spot.forEach((l, i) => {
     const L = spots[i]; if (!L) { l.intensity = 0; return; }
     l.color.set(L.color).lerp(BRANCO, 0.3); l.intensity = L.intensity; l.distance = L.distance; l.angle = L.angle; l.penumbra = L.penumbra;
@@ -373,7 +376,13 @@ const NOS = {
     { id: 'espera-norte', nome: 'Espera', rotulo: 'ESPERA NORTE', frase: 'Poltronas de couro junto à parede areia, mesas laterais e quadro em tons de terra.', pos: [21.0, -4.75], yaw: yawPara(21.0, -4.75, 21.5, -7.6), pitch: -0.08,
       de: [[15.7, -4.1], [17.0, -4.6], [19.2, -4.75], [21.0, -4.75]] },
     { id: 'consult-01', nome: 'Consultório Indiferenciado 01', rotulo: 'CONSULT. INDIF. 01', frase: 'Mesa de carvalho, maca em vinil aqua, painel ripado e luz de 4000 K sobre o exame.', pos: [20.6, -14.4], yaw: yawTheta(-2.05), pitch: -0.08,
-      de: [[21.0, -4.75], [22.6, -5.35], [26.8, -5.75], [28.3, -5.95], [28.85, -6.9], [28.9, -11.4], [28.2, -12.8], [26.0, -13.1], [21.6, -13.2], [20.75, -13.65], [20.6, -14.4]] }
+      de: [[21.0, -4.75], [22.6, -5.35], [26.8, -5.75], [28.3, -5.95], [28.85, -6.9], [28.9, -11.4], [28.2, -12.8], [26.0, -13.1], [21.6, -13.2], [20.75, -13.65], [20.6, -14.4]] },
+    { id: 'ultrassom', nome: 'Ultrassonografia', rotulo: 'ULTRASSONOGRAFIA', frase: 'Maca de exame, aparelho de ultrassom com monitor, mocho e cadeira para acompanhante, luz baixa.', pos: [24.3, -11.3], yaw: yawPara(24.3, -11.3, 23.9, -9.0), pitch: -0.14,
+      de: [[20.6, -14.4], [20.75, -13.65], [21.6, -13.1], [23.6, -12.95], [24.3, -12.3], [24.3, -11.3]] },
+    { id: 'procedimentos', nome: 'Sala de procedimentos', rotulo: 'SALA DE PROCEDIMENTOS', frase: 'Maca sob foco cirúrgico, bancada com pia em quartzo, carrinho de apoio e mocho.', pos: [27.2, -11.4], yaw: yawPara(27.2, -11.4, 26.2, -9.6), pitch: -0.14,
+      de: [[24.3, -11.3], [24.35, -12.3], [25.0, -12.95], [26.6, -12.95], [27.2, -12.3], [27.2, -11.4]] },
+    { id: 'escada-elevador', nome: 'Escada e elevador', rotulo: 'RECEPÇÃO / ESPERA', frase: 'Degraus em carvalho com espelhos brancos, corrimão de madeira, guarda-corpo de vidro e portas de inox escovado.', pos: [21.5, -5.0], yaw: yawPara(21.5, -5.0, 20.6, -2.6), pitch: 0.02,
+      de: [[27.2, -11.4], [27.3, -12.3], [28.2, -12.8], [28.9, -11.4], [28.85, -6.9], [28.3, -5.95], [26.8, -5.75], [22.6, -5.35], [21.5, -5.0]] }
   ],
   // 2º pavimento: ambientes reais da planta (ambientes-brutos.json / locais.json); trechos validados com a mobília do int-pav2 (488 passos, 0 colisões)
   pav2: [
@@ -602,7 +611,7 @@ function entrarLivre() {
 function sairLivre() {
   if (modo !== 'livre') return;
   const andar = livre.andar, lista = NOS[andar];
-  teclas.clear(); joyL.fwd = joyL.strafe = 0;
+  teclas.clear(); joyL.fwd = joyL.strafe = 0; cancelaAlvo(); livre.vf = livre.vs = 0;
   if (!lista) { sairTour(); return; }
   // volta ao nó mais próximo do pavimento atual
   let k = 0, d = 1e9; lista.forEach((n, j) => { const dd = Math.hypot(n.pos[0] - camera.position.x, n.pos[1] - camera.position.z); if (dd < d) { d = dd; k = j; } });
@@ -698,7 +707,7 @@ canvas.addEventListener('pointerup', fimArrT); canvas.addEventListener('pointerc
 //    a troca térreo/2º pav./SS1 é feita pelo seletor de pavimento (fusão curta) no hall da escada e do elevador.
 const SPAWN_ID = { ss2: 'garagem-ss2', ss1: 'garagem-ss1', terreo: 'recepcao', pav2: 'hall-pav2' };
 const RAIO = 0.30;
-const livre = { yaw: 0, pitch: 0, pes: Y.terreo, andar: 'terreo', vel: 0 };
+const livre = { yaw: 0, pitch: 0, pes: Y.terreo, andar: 'terreo', vel: 0, vf: 0, vs: 0, alvo: null };
 let colMeshes = null, pisoMeshes = null, colPronto = false;
 const rayL = new THREE.Raycaster();
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -745,6 +754,15 @@ addEventListener('keydown', (e) => { if (modo !== 'livre') return; if (/^(KeyW|K
 addEventListener('keyup', (e) => teclas.delete(e.code));
 addEventListener('blur', () => teclas.clear());
 let __qaColisoes = 0;
+// footprints da mobília (mesmo registro do Blender): impede atravessar peças de pernas finas (maca, esteira, mesas) que os raios a 3 alturas não pegam
+const RMOV = 0.22, ARQ_PECAS = { terreo: INT.pieces, pav2: INT2.pieces };
+const PECAS = {}; for (const [a, L] of Object.entries(ARQ_PECAS)) PECAS[a] = (L || []).filter(p => p.collide && p.kind !== 'escada' && p.kind !== 'elevador' && p.x1 - p.x0 > 0.05);
+function dentroMovel(x, zt, andar) {
+  const L = PECAS[andar]; if (!L || !intInfo[andar] || intInfo[andar].erro) return false; const z = -zt;
+  for (const p of L) if (x > p.x0 - RMOV && x < p.x1 + RMOV && z > p.z0 - RMOV && z < p.z1 + RMOV) return true;
+  return false;
+}
+window.__qaDentroMovel = (x, z, andar) => dentroMovel(x, z, andar || livre.andar);
 function moverLivre(dt) {
   let f = joyL.fwd, s = joyL.strafe;
   if (teclas.has('KeyW') || teclas.has('ArrowUp')) f += 1;
@@ -752,8 +770,24 @@ function moverLivre(dt) {
   if (teclas.has('KeyD') || teclas.has('ArrowRight')) s += 1;
   if (teclas.has('KeyA') || teclas.has('ArrowLeft')) s -= 1;
   const corre = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
+  // clique/toque no piso: caminha sozinho até o ponto (vira suavemente para ele); qualquer comando manual cancela
+  if (livre.alvo) {
+    if (f || s) cancelaAlvo();
+    else {
+      const p = camera.position, dx = livre.alvo.x - p.x, dz = livre.alvo.z - p.z, d = Math.hypot(dx, dz);
+      const yt = Math.atan2(-dx, -dz); livre.yaw = mixAng(livre.yaw, yt, Math.min(1, dt * 4));
+      const fr = Math.cos(((yt - livre.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+      if (d < 0.22 || performance.now() - livre.alvo.ult > 700) cancelaAlvo();
+      else f = Math.max(0, fr) * Math.min(1, d / 0.8 + 0.25);
+    }
+  }
   const mag = Math.hypot(f, s);
   if (mag > 1) { f /= mag; s /= mag; }
+  // aceleração e frenagem suaves (sem trancos)
+  const kv = Math.min(1, Math.min(dt, 0.05) * 9);
+  livre.vf += (f - livre.vf) * kv; livre.vs += (s - livre.vs) * kv;
+  if (Math.abs(livre.vf) < 0.002 && !f) livre.vf = 0; if (Math.abs(livre.vs) < 0.002 && !s) livre.vs = 0;
+  f = livre.vf; s = livre.vs;
   if ((f || s) && colPronto) {
     const v = (corre ? 3.2 : 1.6) * Math.min(dt, 0.05);
     const fx = -Math.sin(livre.yaw), fz = -Math.cos(livre.yaw);   // yaw 0 = norte (−z)
@@ -763,9 +797,10 @@ function moverLivre(dt) {
     const tenta = (mx, mz) => {
       const d = Math.hypot(mx, mz); if (d < 1e-6) return false;
       if (bloqueadoL(p.x, livre.pes, p.z, mx, mz, d)) return false;
+      if (dentroMovel(p.x + mx, p.z + mz, livre.andar) && !dentroMovel(p.x, p.z, livre.andar)) return false;
       const h = pisoEm(p.x + mx, p.z + mz, livre.pes);
       if (h === null || h - livre.pes > 0.42 || livre.pes - h > 0.6) return false;
-      p.x += mx; p.z += mz; livre.pes = h; return true;
+      p.x += mx; p.z += mz; livre.pes = h; if (livre.alvo) livre.alvo.ult = performance.now(); return true;
     };
     if (!tenta(dx, dz)) { __qaColisoes++; if (!tenta(dx, 0)) tenta(0, dz); }
   }
@@ -780,14 +815,38 @@ function aplicaOlharL() {
 }
 // olhar: arrastar (mouse ou dedo fora do joystick)
 let arraste = null;
-canvas.addEventListener('pointerdown', (e) => { if (modo !== 'livre') return; arraste = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+canvas.addEventListener('pointerdown', (e) => { if (modo !== 'livre') return; arraste = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
 canvas.addEventListener('pointermove', (e) => {
   if (modo !== 'livre' || !arraste || arraste.id !== e.pointerId) return;
   const k = e.pointerType === 'touch' ? 0.0045 : 0.0032;
   livre.yaw -= (e.clientX - arraste.x) * k; livre.pitch = Math.max(-1.1, Math.min(1.1, livre.pitch - (e.clientY - arraste.y) * k));
   arraste.x = e.clientX; arraste.y = e.clientY;
 });
-const fimArraste = (e) => { if (arraste && arraste.id === e.pointerId) arraste = null; };
+const fimArraste = (e) => {
+  if (!arraste || arraste.id !== e.pointerId) return;
+  const toque = Math.hypot(e.clientX - arraste.x0, e.clientY - arraste.y0) < 7 && performance.now() - arraste.t0 < 350;
+  arraste = null;
+  if (toque && e.type === 'pointerup' && modo === 'livre') andarAte(e.clientX, e.clientY);
+};
+// clique/toque no piso = caminhar até lá (marcador no chão)
+const marcaAlvo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+marcaAlvo.rotation.x = -Math.PI / 2; marcaAlvo.visible = false; marcaAlvo.renderOrder = 5; scene.add(marcaAlvo);
+const rayC = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+function cancelaAlvo() { livre.alvo = null; marcaAlvo.visible = false; }
+function andarAte(cx, cy) {
+  if (!colPronto) montarColisao();
+  _ndc.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  camera.updateMatrixWorld(); rayC.setFromCamera(_ndc, camera); rayC.far = 14;
+  const h = rayC.intersectObjects(colMeshes, false)[0];
+  if (!h || !h.face) return 'sem alvo';
+  _n.copy(h.face.normal).transformDirection(h.object.matrixWorld);
+  if (_n.y < 0.7 || Math.abs(h.point.y - livre.pes) > 0.45 || pisoMeshes.indexOf(h.object) < 0) return 'não é piso: ' + (h.object.name || h.object.parent && h.object.parent.name) + ' ny=' + _n.y.toFixed(2) + ' y=' + h.point.y.toFixed(2);   // só piso do pavimento atual
+  livre.alvo = { x: h.point.x, z: h.point.z, ult: performance.now() };
+  marcaAlvo.position.set(h.point.x, h.point.y + 0.02, h.point.z); marcaAlvo.visible = true;
+  return true;
+}
+window.__qaClique = (cx, cy) => andarAte(cx, cy);
+window.__qaAndarAte = (x, z) => { if (!colPronto) montarColisao(); livre.alvo = { x, z, ult: performance.now() }; for (let i = 0; i < 400 && livre.alvo; i++) moverLivre(1 / 30); return Object.assign(window.__qaLivre(), { chegou: !livre.alvo }); };
 canvas.addEventListener('pointerup', fimArraste); canvas.addEventListener('pointercancel', fimArraste);
 // joystick (mesma lógica do passeio-interno, branch fix/passeio-mobile ed467c0)
 (() => {
@@ -825,7 +884,7 @@ document.querySelectorAll('#livre [data-pav]').forEach(b => b.addEventListener('
 function irPara(p, rapido) {
   const exec = () => {
     camera.position.set(p.x, p.y + EYE, p.z);
-    livre.pes = p.y; livre.andar = p.floor;
+    livre.pes = p.y; livre.andar = p.floor; cancelaAlvo(); livre.vf = livre.vs = 0;
     livre.yaw = Math.atan2(-(p.look[0] - p.x), -(p.look[1] - p.z)); livre.pitch = p.pitch || 0;
     marcarPav(); atualizaInteriores(); aplicaOlharL(); nomeLivre(true);
   };
@@ -839,12 +898,15 @@ function nomeLivre(forca) {
   if (rs.length) {
     nome = rs[0].name;
     if (/^(ESPERA SUL|ESPERA NORTE|RECEPÇÃO \/ ESPERA)$/.test(nome)) nome = z < 4.16 ? 'ESPERA' : (x < 19.7 ? 'RECEPÇÃO' : 'ESPERA');
+    const no = (NOS[livre.andar] || []).find(n => n.rotulo === rs[0].name && !/ESPERA|RECEPÇÃO/.test(n.rotulo));
+    if (no) nome = no.nome;
     sub = PAVS[livre.andar].nome + ' · modo livre';
   }
   else if (livre.andar === 'ss1' || livre.andar === 'ss2') sub = 'Garagem · modo livre';
   if (forca || hudNome.textContent !== nome) { hudNome.textContent = nome; hudSub.textContent = sub; }
 }
-window.__qaLivre = () => ({ modo, andar: livre.andar, pes: +livre.pes.toFixed(3), pos: camera.position.toArray().map(v => +v.toFixed(3)), yaw: +livre.yaw.toFixed(3), colisoes: __qaColisoes, malhasColisao: colMeshes ? colMeshes.length : 0, nome: hudNome.textContent });
+window.__qaLivre = () => ({ modo, andar: livre.andar, pes: +livre.pes.toFixed(3), pos: camera.position.toArray().map(v => +v.toFixed(3)), yaw: +livre.yaw.toFixed(3), colisoes: __qaColisoes, malhasColisao: colMeshes ? colMeshes.length : 0, nome: hudNome.textContent, alvo: livre.alvo ? [+livre.alvo.x.toFixed(2), +livre.alvo.z.toFixed(2)] : null });
+window.__qaPitch = (p) => { livre.pitch = p; aplicaOlharL(); return true; };
 window.__qaEntrarLivre = () => { entrarLivre(); return window.__qaLivre(); };
 window.__qaSairLivre = () => sairLivre();
 window.__qaIrPara = (id) => { const p = LOCAIS.places.find(q => q.id === id); if (p) irPara(p, true); return window.__qaLivre(); };
@@ -874,6 +936,7 @@ function ajustaQualidade() {
 function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.25, (ts - lastTs) / 1000) || 0.016; lastTs = ts;
+  if (luzAndar && camera.position.distanceToSquared(luzPos) > 2.25) usarLuzes(luzAndar, true);   // reatribui as luzes a cada 1,5 m percorrido
   nF++; if (ts - tF >= 1000) { fps = Math.round(nF * 1000 / (ts - tF)); nF = 0; tF = ts; ajustaQualidade(); }
   if (anim) {
     const k = Math.min(1, (ts - anim.t0) / anim.dur), e = easeIO(k);
@@ -903,6 +966,7 @@ function frame(ts) {
 window.__qaFps = () => fps;
 window.__qaTier = () => ({ tier, ...TIERS[tier], aniso: ANISO, dpr: DPR, mobile: IS_MOBILE, reduce: REDUCE() });
 window.__qaEstado = () => ({ modo, andar: andarAtual, tourAndar: tour.andar, no: tour.i, nome: cardTit.textContent, cam: camera.position.toArray().map(v => +v.toFixed(3)), fov: +camera.fov.toFixed(1), corte: +clipPlane.constant.toFixed(2), anim: !!anim, interiores: intInfo, luzes: luzAndar });
+window.__qaCam = (px, py, pz, tx, ty, tz, fov, corte, andar) => { anim = null; setModo('qa'); mostrarCamadas(andar || null); setCorte(corte || 1e4); setLuz('ouro'); if (andar) { loadInteriores(andar); usarLuzes(andar); } const o = olharDe(new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz)); aplicaCam(new THREE.Vector3(px, py, pz), o.yaw, o.pitch, fov || 50); renderer.shadowMap.needsUpdate = true; return true; };
 window.__qaMaquete = (a) => { irMaquete(a || 'terreo', true); return window.__qaEstado(); };
 window.__qaEntrarTour = () => entrarTour();
 window.__qaProximo = () => proximo();
