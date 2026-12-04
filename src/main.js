@@ -11,6 +11,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import ACAB from '../dados/paredes.json';
 import INT from '../dados/interiores-layout.json';
 import INT2 from '../dados/interiores-pav2.json';
+import INTS1 from '../dados/interiores-ss1.json';
+import INTS2 from '../dados/interiores-ss2.json';
 import A4F from '../dados/a4-flutuantes.json';   // painéis da a4 que não encostam em parede real (ferramenta a4-flutuantes.mjs)
 import AMB from '../dados/ambientes-brutos.json';
 import LOCAIS from '../dados/locais.json';   // locais reais (mesmo GLB do site "Locais da obra"); y = piso do pavimento
@@ -18,7 +20,7 @@ import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
-const VERSAO = 'exp-clovis-v2-m4b';
+const VERSAO = 'exp-clovis-v2-m5';
 const MARCO = 3;
 const AMBIENTES = ['recepcao', 'espera_sul', 'consultorio'].slice(0, MARCO);
 const A4_SUBST = { recepcao: ['RECEPÇÃO / ESPERA', 'ESPERA NORTE'], espera_sul: ['ESPERA SUL'], consultorio: ['CONSULT. INDIF. 01'] };
@@ -238,7 +240,7 @@ let modeloRaiz = null;
 const intRaizes = [];
 function atualizaInteriores() { loadInteriores(livre.andar); usarLuzes(livre.andar); }
 // um GLB de interiores por pavimento, carregado sob demanda (cópias otimizadas: dedup + quantização, sem wasm)
-const INT_ANDAR = { terreo: { url: 'modelo/int-terreo.glb', lay: INT }, pav2: { url: 'modelo/int-pav2.glb', lay: INT2 } };
+const INT_ANDAR = { terreo: { url: 'modelo/int-terreo.glb', lay: INT }, pav2: { url: 'modelo/int-pav2.glb', lay: INT2 }, ss1: { url: 'modelo/int-ss1.glb', lay: INTS1 }, ss2: { url: 'modelo/int-ss2.glb', lay: INTS2 } };
 const intCarga = {};
 function loadInteriores(andar) {
   const cfg = INT_ANDAR[andar]; if (!cfg) return Promise.resolve(false);
@@ -398,18 +400,24 @@ const NOS = {
     { id: 'pav2-ci06', nome: 'Consultório 06', rotulo: 'CONSULT. INDIF. 06', frase: 'Consultório indiferenciado com mesa, maca e armário embutido junto à porta.', pos: [24.6, -6.85], yaw: yawPara(24.6, -6.85, 23.3, -8.9), pitch: -0.12,
       de: [[19.5, -6.7], [19.6, -5.5], [21.1, -4.6], [23.6, -4.8], [24.4, -5.4], [24.6, -6.85]] }
   ],
-  // subsolos: garagens (sem mobília); nomes do locais.json; trechos validados (ss1 475 passos, ss2 154 passos, 0 colisões)
+  // subsolos: garagens com sinalização (int-ss1/int-ss2); nomes do locais.json e rótulos do GLB; trechos validados (ss1 533 passos, ss2 386 passos, 0 colisões)
   ss1: [
-    { id: 'portao-ss1', nome: 'Portão da garagem', frase: 'Entrada de veículos pela rua, no nível do subsolo 1.', pos: [7.6, -7.3], yaw: yawPara(7.6, -7.3, 1.5, -7.3), pitch: -0.04 },
-    { id: 'garagem-ss1', nome: 'Estacionamento coberto', frase: 'Vagas cobertas do subsolo 1, com acesso à escada e ao elevador.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 21.3, -8.6), pitch: -0.05,
-      de: [[7.6, -7.3], [11.5, -7.8], [16.0, -8.6]] },
-    { id: 'rampa-ss1', nome: 'Rampa interna · descida', frase: 'Rampa interna que liga o subsolo 1 ao subsolo 2.', pos: [27.9, -14.75], yaw: yawPara(27.9, -14.75, 20.0, -14.75), pitch: -0.1,
-      de: [[16.0, -8.6], [22.0, -10.2], [26.6, -11.2], [27.75, -11.9], [27.85, -13.2], [27.9, -14.75]] }
+    { id: 'portao-ss1', nome: 'Portão da garagem', frase: 'Entrada de veículos pela rua, no nível do subsolo 1, com placa "Entrada · Subsolo 1".', pos: [7.6, -7.3], yaw: yawPara(7.6, -7.3, 1.5, -7.3), pitch: -0.04 },
+    { id: 'gerador-ss1', nome: 'Gerador', frase: 'Abrigo do gerador sinalizado, com faixa zebrada no piso e extintor ao lado.', pos: [12.6, -7.4], yaw: yawPara(12.6, -7.4, 10.4, -4.5), pitch: -0.1,
+      de: [[7.6, -7.3], [10.0, -7.6], [12.6, -7.4]] },
+    { id: 'garagem-ss1', nome: 'Estacionamento coberto', frase: 'Vagas 17 a 25 numeradas no piso e na parede, batentes de roda e pilares com faixa zebrada.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 21.3, -8.6), pitch: -0.05,
+      de: [[12.6, -7.4], [14.4, -8.1], [16.0, -8.6]] },
+    { id: 'hall-ss1', nome: 'Elevador e escada', frase: 'Hall com piso de porcelanato, portal de pedra clara, portas de inox escovado e placas de sinalização.', pos: [21.2, -6.0], yaw: yawPara(21.2, -6.0, 20.4, -2.2), pitch: -0.02,
+      de: [[16.0, -8.6], [18.8, -7.4], [21.2, -6.0]] },
+    { id: 'rampa-ss1', nome: 'Rampa interna · descida', frase: 'Rampa interna que liga o subsolo 1 ao subsolo 2, indicada pela placa "Desce → Subsolo 2".', pos: [27.9, -14.75], yaw: yawPara(27.9, -14.75, 20.0, -14.75), pitch: -0.1,
+      de: [[21.2, -6.0], [23.5, -8.4], [26.6, -11.2], [27.75, -11.9], [27.85, -13.2], [27.9, -14.75]] }
   ],
   ss2: [
-    { id: 'garagem-ss2', nome: 'Estacionamento coberto', frase: 'Vagas cobertas do subsolo 2.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 20.8, -8.6), pitch: -0.05 },
-    { id: 'rampa-ss2', nome: 'Rampa interna · subida', frase: 'Chegada da rampa interna que sobe para o subsolo 1.', pos: [8.6, -10.55], yaw: yawPara(8.6, -10.55, 15.0, -14.75), pitch: -0.06,
-      de: [[16.0, -8.6], [12.0, -9.6], [8.6, -10.55]] }
+    { id: 'garagem-ss2', nome: 'Estacionamento coberto', frase: 'Vagas 1 a 16 numeradas no piso e na parede, batentes de roda e pilares com faixa zebrada.', pos: [16.0, -8.6], yaw: yawPara(16.0, -8.6, 20.8, -8.6), pitch: -0.05 },
+    { id: 'hall-ss2', nome: 'Elevador e escada', frase: 'Mesmo acabamento do subsolo 1: porcelanato, portal de pedra, portas de inox e luz no hall.', pos: [21.2, -6.0], yaw: yawPara(21.2, -6.0, 20.4, -2.2), pitch: -0.02,
+      de: [[16.0, -8.6], [18.8, -7.4], [21.2, -6.0]] },
+    { id: 'rampa-ss2', nome: 'Rampa interna · subida', frase: 'Chegada da rampa interna, com a placa "Sobe → Subsolo 1".', pos: [8.6, -10.55], yaw: yawPara(8.6, -10.55, 15.0, -14.75), pitch: -0.06,
+      de: [[21.2, -6.0], [18.0, -7.6], [14.0, -9.0], [12.0, -9.6], [8.6, -10.55]] }
   ]
 };
 const TOUR_ORDEM = ['terreo', 'pav2', 'ss1', 'ss2'];
@@ -739,6 +747,12 @@ function bloqueadoL(ox, pes, oz, dx, dz, dist) {
   }
   return false;
 }
+// altura livre: não deixa entrar onde há algo acima da cabeça (ex.: sob o patamar/lances da escada, 1,75 m do piso)
+function tetoBaixo(x, z, pes) {
+  rayL.near = 0; rayL.far = EYE + 0.15 - 0.5; rayL.set(_o.set(x, pes + 0.5, z), _d.set(0, 1, 0));
+  return rayL.intersectObjects(colMeshes, false).length > 0;
+}
+window.__qaTetoBaixo = (x, z, pes) => tetoBaixo(x, z, pes ?? livre.pes);
 function pisoEm(x, z, pes) {
   rayL.near = 0; rayL.far = 1.2; rayL.set(_o.set(x, pes + 0.45, z), _d.set(0, -1, 0));
   const hits = rayL.intersectObjects(pisoMeshes, false);
@@ -755,7 +769,7 @@ addEventListener('keyup', (e) => teclas.delete(e.code));
 addEventListener('blur', () => teclas.clear());
 let __qaColisoes = 0;
 // footprints da mobília (mesmo registro do Blender): impede atravessar peças de pernas finas (maca, esteira, mesas) que os raios a 3 alturas não pegam
-const RMOV = 0.22, ARQ_PECAS = { terreo: INT.pieces, pav2: INT2.pieces };
+const RMOV = 0.22, ARQ_PECAS = { terreo: INT.pieces, pav2: INT2.pieces, ss1: INTS1.pieces, ss2: INTS2.pieces };
 const PECAS = {}; for (const [a, L] of Object.entries(ARQ_PECAS)) PECAS[a] = (L || []).filter(p => p.collide && p.kind !== 'escada' && p.kind !== 'elevador' && p.x1 - p.x0 > 0.05);
 function dentroMovel(x, zt, andar) {
   const L = PECAS[andar]; if (!L || !intInfo[andar] || intInfo[andar].erro) return false; const z = -zt;
@@ -800,6 +814,7 @@ function moverLivre(dt) {
       if (dentroMovel(p.x + mx, p.z + mz, livre.andar) && !dentroMovel(p.x, p.z, livre.andar)) return false;
       const h = pisoEm(p.x + mx, p.z + mz, livre.pes);
       if (h === null || h - livre.pes > 0.42 || livre.pes - h > 0.6) return false;
+      if (tetoBaixo(p.x + mx, p.z + mz, h) && !tetoBaixo(p.x, p.z, livre.pes)) return false;
       p.x += mx; p.z += mz; livre.pes = h; if (livre.alvo) livre.alvo.ult = performance.now(); return true;
     };
     if (!tenta(dx, dz)) { __qaColisoes++; if (!tenta(dx, 0)) tenta(0, dz); }
